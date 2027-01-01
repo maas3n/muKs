@@ -31,6 +31,10 @@ Native DVD handling uses FFmpeg/libav, libdvdnav/libdvdread for title discovery,
 
 CSS support for DVD folder/ISO input does **not** imply that a phone can read a USB optical drive. Android USB CD/DVD/Blu-ray transport has not been established as supported.
 
+## Blu-ray source BDInfo report
+
+Android cannot run eac3to. Remux and demux stay on the native FFmpeg/libdvdnav/libbluray engine. `BdinfoSourceReport` runs the bundled bdinfo-rs 5.0.0 binary shipped in `app/src/main/assets/bdinfo/` (`arm64-v8a` and `x86_64`) with `--whole` and writes `BDINFO.<volume label>.txt` beside a filesystem source, not beside the MKV. An AACS-encrypted disc gets `BDINFO.txt` beside the source instead. Storage Access Framework trees that have no filesystem path cannot be scanned by bdinfo-rs. The license and source note are in that same assets directory.
+
 ## Blu-ray — experimental native remux
 
 An independently developed native `libbluray` reader accepts user-granted **BDMV folder trees** and **seekable Blu-ray ISO documents** through SAF. It can read a chosen or longest playlist and remux selected compatible streams into Matroska with chapters, converting selected Blu-ray LPCM (`pcm_bluray`) to **lossless FLAC**. Self-authored unencrypted fixtures have been tested in Android emulators, including API 26 and API 35 (4 KB/16 KB pages).

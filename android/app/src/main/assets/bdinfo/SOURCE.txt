@@ -1,0 +1,4 @@
+bdinfo-rs 5.0.0
+License: LGPL-2.1-or-later (see LICENSE)
+Source: https://github.com/agentjp/bdinfo-rs/tree/v5.0.0
+Built for Android arm64-v8a and x86_64 against bionic.

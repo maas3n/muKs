@@ -22,6 +22,7 @@ Blu-ray remux and demux write a BDInfo report with [bdinfo-rs](https://github.co
   SHA-256: `1533c1abdc88fc557b50a6cee6255d1769b7d5998581a64a2417f3f1a8a0c184`
 - License: LGPL-2.1-or-later. Each package keeps `LICENSE`, `README.md`, and `CHANGELOG.md` beside `bdinfo-rs`.
 - Source: https://github.com/agentjp/bdinfo-rs/releases/tag/v5.0.0
+- Android: bdinfo-rs 5.0.0 built from that tag for `arm64-v8a` and `x86_64`, packaged under `android/app/src/main/assets/bdinfo/` with `LICENSE` and `NOTICE`.
 
 bdinfo-rs refuses to measure an AACS-encrypted disc. A decrypted BDMV folder or decrypted ISO is required. The report is written next to that source, not next to the remux or demux output.
 

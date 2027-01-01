@@ -34,6 +34,10 @@ muKsMaTT is MIT. Desktop DVD work uses a **GPL** FFmpeg build (BtbN `autobuild-2
 
 muKsMaTT keeps the established DVD and general-media workflows while adding **experimental Blu-ray support**. Supported video, audio, and subtitle streams are remuxed into Matroska (**MKV**) without a lossy re-encode. An important exception is **Blu-ray LPCM**: selected `pcm_bluray` audio is deliberately encoded as **lossless FLAC**, retaining decoded audio samples rather than passing the raw LPCM format through unchanged. The exact behavior depends on the source and workflow.
 
+### Android / ChromeOS
+
+The Android port is the app in [`android/`](android/README.md), id `io.github.maas3n.muksmatt`, for Android 8.0+ and Chromebooks (arm64-v8a and x86_64). It remuxes and demuxes with the bundled LGPL FFmpeg and libdvdnav/libbluray engine. eac3to is not included, because there is no Android build of eac3to. A filesystem Blu-ray folder or ISO can still get a source BDInfo report from bundled bdinfo-rs. Building the APK needs the Android SDK, NDK, and `android/native/build-ffmpeg-android.sh`; that native build is what CI runs. This environment cannot assemble that APK.
+
 ### Blu-ray — experimental DVD-independent path
 
 Blu-ray support on Windows and Linux is available in **REMUX/DEMUX**, **ADVANCED**, and the in-app **CLI** tab (as well as the packaged desktop CLI). Android/ChromeOS has a separate experimental native SAF remux implementation. The desktop Blu-ray reader follows a selected MPLS playlist using libbluray and supports direct stream extraction without a temporary MKV.
