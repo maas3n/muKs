@@ -129,8 +129,8 @@ func blurayCLIUsage() string {
 Use scan first to select the correct MPLS playlist; the longest can be fake.
 M2TS remux includes compatible video/audio/PGS streams but no chapters or SRT text subtitles.
 DEMUX reads directly through libbluray and produces separate elementary tracks, without an intermediate MKV.
-A Blu-ray remux or demux also writes BDINFO.<volume label>.txt beside the MKV, the M2TS, or inside the demux folder.
-bdinfo-rs can measure a decrypted BDMV folder or decrypted ISO. An AACS-encrypted disc gets BDINFO.txt explaining why.
+A Blu-ray remux or demux writes BDINFO.<volume label>.txt next to the source disc or ISO, not next to the output.
+The report scans the source. bdinfo-rs can measure a decrypted BDMV folder or decrypted ISO. An AACS-encrypted disc gets BDINFO.txt beside that source explaining why.
 --video m2ts means video-only M2TS plus separate audio/subtitle files.
 --video both exports both native video and video-only M2TS alongside audio/subtitle files.`
 }
@@ -215,6 +215,6 @@ func cliBlurayMuxM2TS(ctx context.Context, tools toolPaths, source bluraySource,
 	if err := muxMerger(ctx, tools, rows, "", abs); err != nil {
 		return err
 	}
-	_ = writeBDInfoLog(ctx, tools, source, playlist.Number, filepath.Dir(abs))
+	_ = writeBDInfoLog(ctx, tools, source)
 	return nil
 }

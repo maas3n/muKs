@@ -23,7 +23,7 @@ Blu-ray remux and demux write a BDInfo report with [bdinfo-rs](https://github.co
 - License: LGPL-2.1-or-later. Each package keeps `LICENSE`, `README.md`, and `CHANGELOG.md` beside `bdinfo-rs`.
 - Source: https://github.com/agentjp/bdinfo-rs/releases/tag/v5.0.0
 
-bdinfo-rs refuses to measure an AACS-encrypted disc. A decrypted BDMV folder or decrypted ISO is required for `BDINFO.<label>.txt`.
+bdinfo-rs refuses to measure an AACS-encrypted disc. A decrypted BDMV folder or decrypted ISO is required. The report is written next to that source, not next to the remux or demux output.
 
 ## Inherited MattMux Windows 1.2.0 provenance
 

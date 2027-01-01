@@ -9,7 +9,7 @@ The GUI is `muksmatt`. The CLI is `muksmatt-cli` (`muksmatt-cli.exe` on Windows)
 
 **Remux and demux use bundled [eac3to](https://www.videohelp.com/software/eac3to).** Windows packages include the unmodified eac3to 4.05 directory (`eac3to.exe` and its DLLs). Linux packages include the unmodified native eac3to 4.02 test build. Scanning and metadata still use the bundled GPL FFmpeg. `--streams` are eac3to track numbers. Every remux and demux writes `eac3to.log.txt` beside the MKV, or inside the demux folder. The ADVANCED tab can still mux selected streams from more than one file with FFmpeg, because eac3to does not join arbitrary files.
 
-**Blu-ray remux and demux also write a BDInfo report** with bundled [bdinfo-rs](https://github.com/agentjp/bdinfo-rs) 5.0.0. The file is `BDINFO.<volume label>.txt` beside the MKV or M2TS, or inside the demux folder. bdinfo-rs measures a decrypted BDMV folder or decrypted ISO. An AACS-encrypted disc cannot be measured; muKsMaTT then writes `BDINFO.txt` with that reason.
+**Blu-ray remux and demux also write a BDInfo report of the source** with bundled [bdinfo-rs](https://github.com/agentjp/bdinfo-rs) 5.0.0. The file is `BDINFO.<volume label>.txt` in the disc folder, or beside the ISO. It is not written next to the MKV or inside the demux folder. bdinfo-rs scans the source disc. It can measure a decrypted BDMV folder or decrypted ISO. An AACS-encrypted disc cannot be measured; muKsMaTT then writes `BDINFO.txt` beside that source with the reason.
 
 Encrypted DVD and Blu-ray discs are not validated. Test only discs you are allowed to process.
 

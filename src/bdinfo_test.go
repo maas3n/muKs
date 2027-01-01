@@ -11,10 +11,28 @@ import (
 )
 
 func TestBDInfoReportArgs(t *testing.T) {
-	got := strings.Join(bdinfoReportArgs(filepath.Join("/disc", "movie.iso"), 800, filepath.Join("/out", "reports")), " ")
-	want := "--mpls 00800 --no-banner " + filepath.Join("/disc", "movie.iso") + " " + filepath.Join("/out", "reports")
+	disc := filepath.Join("/movies", "MOVIE")
+	got := strings.Join(bdinfoReportArgs(disc, disc), " ")
+	want := "--whole --no-banner " + disc + " " + disc
 	if got != want {
 		t.Fatalf("args = %q", got)
+	}
+}
+
+func TestBDInfoSourceDir(t *testing.T) {
+	root := t.TempDir()
+	disc := filepath.Join(root, "MOVIE")
+	if err := os.Mkdir(disc, 0755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := bdinfoSourceDir(bluraySource{Kind: bluraySourceDirectory, Input: disc})
+	if err != nil || got != disc {
+		t.Fatalf("folder = %q %v", got, err)
+	}
+	iso := filepath.Join(root, "movie.iso")
+	got, err = bdinfoSourceDir(bluraySource{Kind: bluraySourceISOCandidate, Input: iso})
+	if err != nil || got != root {
+		t.Fatalf("iso folder = %q %v", got, err)
 	}
 }
 
@@ -42,17 +60,24 @@ func TestWriteBDInfoLogUsesToolReport(t *testing.T) {
 	if err := os.WriteFile(tool, []byte(script), 0755); err != nil {
 		t.Fatal(err)
 	}
-	out := filepath.Join(dir, "out")
-	err := writeBDInfoLog(context.Background(), toolPaths{bdinfo: tool}, bluraySource{Input: filepath.Join(dir, "disc")}, 42, out)
+	disc := filepath.Join(dir, "MOVIE")
+	if err := os.Mkdir(disc, 0755); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(dir, "remux-out")
+	if err := os.Mkdir(output, 0755); err != nil {
+		t.Fatal(err)
+	}
+	err := writeBDInfoLog(context.Background(), toolPaths{bdinfo: tool}, bluraySource{Kind: bluraySourceDirectory, Input: disc})
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := os.ReadFile(filepath.Join(out, "BDINFO.MOVIE.txt"))
+	body, err := os.ReadFile(filepath.Join(disc, "BDINFO.MOVIE.txt"))
 	if err != nil || !strings.Contains(string(body), "DISC INFO") {
 		t.Fatalf("report = %q %v", body, err)
 	}
-	if _, err := os.Stat(filepath.Join(out, "BDINFO.txt")); !os.IsNotExist(err) {
-		t.Fatal("fallback report should not replace a real BDInfo file")
+	if _, err := os.Stat(filepath.Join(output, "BDINFO.MOVIE.txt")); !os.IsNotExist(err) {
+		t.Fatal("BDInfo report must not be written into the output folder")
 	}
 }
 
@@ -63,11 +88,14 @@ func TestWriteBDInfoLogFallback(t *testing.T) {
 	if err := os.WriteFile(tool, []byte(script), 0755); err != nil {
 		t.Fatal(err)
 	}
-	out := filepath.Join(dir, "out")
-	if err := writeBDInfoLog(context.Background(), toolPaths{bdinfo: tool}, bluraySource{Input: "disc.iso"}, 1, out); err != nil {
+	iso := filepath.Join(dir, "movie.iso")
+	if err := os.WriteFile(iso, []byte("iso"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	body, err := os.ReadFile(filepath.Join(out, "BDINFO.txt"))
+	if err := writeBDInfoLog(context.Background(), toolPaths{bdinfo: tool}, bluraySource{Kind: bluraySourceISOCandidate, Input: iso}); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "BDINFO.txt"))
 	if err != nil || !strings.Contains(string(body), "decrypted") {
 		t.Fatalf("fallback = %q %v", body, err)
 	}

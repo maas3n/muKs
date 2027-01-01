@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -55,13 +56,42 @@ func bdinfoBeside(root string) string {
 	return ""
 }
 
-// bdinfoReportArgs scans one playlist and writes BDINFO.<label>.txt into destDir.
-func bdinfoReportArgs(source string, playlist int, destDir string) []string {
-	return []string{"--mpls", fmt.Sprintf("%05d", playlist), "--no-banner", source, destDir}
+// bdinfoSourceDir is the disc folder, or the folder that holds the ISO.
+// The report belongs to the source, never to the remux or demux output.
+func bdinfoSourceDir(source bluraySource) (string, error) {
+	switch source.Kind {
+	case bluraySourceDirectory:
+		if strings.TrimSpace(source.Input) == "" {
+			return "", errors.New("blu-ray source folder is empty")
+		}
+		return source.Input, nil
+	case bluraySourceISOCandidate:
+		if strings.TrimSpace(source.Input) == "" {
+			return "", errors.New("blu-ray iso path is empty")
+		}
+		return filepath.Dir(source.Input), nil
+	case bluraySourcePhysicalDrive:
+		info, err := os.Stat(source.Input)
+		if err != nil || !info.IsDir() {
+			return "", fmt.Errorf("cannot write a BDInfo report onto %s", source.Input)
+		}
+		return source.Input, nil
+	default:
+		return "", errors.New("bdinfo report is written next to the source")
+	}
 }
 
-func writeBDInfoLog(ctx context.Context, tools toolPaths, source bluraySource, playlist int, destDir string) error {
-	if err := os.MkdirAll(destDir, 0755); err != nil {
+// bdinfoReportArgs scans the source disc and writes BDINFO.<label>.txt there.
+func bdinfoReportArgs(sourcePath, destDir string) []string {
+	return []string{"--whole", "--no-banner", sourcePath, destDir}
+}
+
+func writeBDInfoLog(ctx context.Context, tools toolPaths, source bluraySource) error {
+	destDir, err := bdinfoSourceDir(source)
+	if err != nil {
+		return err
+	}
+	if err = os.MkdirAll(destDir, 0755); err != nil {
 		return err
 	}
 	bin, err := bdinfoExecutable(tools)
@@ -69,7 +99,7 @@ func writeBDInfoLog(ctx context.Context, tools toolPaths, source bluraySource, p
 		return writeBDInfoFallback(destDir, err.Error())
 	}
 	started := time.Now().Add(-time.Second)
-	cmd := exec.CommandContext(ctx, bin, bdinfoReportArgs(source.Input, playlist, destDir)...)
+	cmd := exec.CommandContext(ctx, bin, bdinfoReportArgs(source.Input, destDir)...)
 	hideCLIWindow(cmd)
 	out, runErr := cmd.CombinedOutput()
 	if bdinfoReportFresh(destDir, started) {

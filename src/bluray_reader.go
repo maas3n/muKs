@@ -350,6 +350,6 @@ func remuxBlurayPlaylist(ctx context.Context, tools toolPaths, source bluraySour
 	if err := finalizeRemuxOutput(partial, output); err != nil {
 		return err
 	}
-	_ = writeBDInfoLog(ctx, tools, source, playlist.Number, filepath.Dir(output))
+	_ = writeBDInfoLog(ctx, tools, source)
 	return nil
 }

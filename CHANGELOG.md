@@ -7,7 +7,7 @@ muKsMaTT version numbers on `main` are the product version. Historical MattRip a
 - The application source now lives in this repository. A clone of `main` is the program. Release packaging no longer string-replaces a previous source tarball.
 - One product version: **0.0.4**. The Go module is `github.com/maas3n/muKs`. User-facing binaries stay `muksmatt` (GUI) and `muksmatt-cli` (CLI).
 - Remux and demux always write `eac3to.log.txt` beside the MKV or inside the demux folder.
-- Blu-ray remux and demux write `BDINFO.<volume label>.txt` with bundled bdinfo-rs 5.0.0. An encrypted disc gets `BDINFO.txt` instead of a measured report.
+- Blu-ray remux and demux write `BDINFO.<volume label>.txt` for the source disc, beside the BDMV folder or ISO, using bundled bdinfo-rs 5.0.0. The report is not placed with the output. An encrypted disc gets `BDINFO.txt` beside the source instead of a measured report.
 - The Windows About text no longer claims a native IFO chapter parser. Chapters come from FFmpeg `dvdvideo` with libdvdread/libdvdnav.
 - Source drops `tmp/port_android_libdvd_plan.py` and the base64 Android debug blobs.
 - Published v0.0.3 binaries are unchanged. This version is source-only until a release is cut.
