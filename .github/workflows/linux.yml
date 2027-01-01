@@ -155,13 +155,15 @@ jobs:
           test -x "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffmpeg"
           test -x "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffprobe"
           test -x "$tmp/usr/lib/muksmatt/mediainfo-bin/mediainfo"
+          test -x "$tmp/usr/lib/muksmatt/eac3to_4.02_linux_test/eac3to"
+          test -x "$tmp/usr/lib/muksmatt/bdinfo/bdinfo-rs"
           test -e "$tmp/usr/lib/muksmatt/ffmpeg-bin/libdvdcss.so.2"
           test -s "$tmp/usr/share/doc/muksmatt/libdvdcss-1.6.0-source.tar.xz"
           test ! -e "$tmp/usr/bin/ffmpeg"
           test ! -e "$tmp/usr/bin/ffprobe"
           test ! -e "$tmp/usr/bin/mediainfo"
-          grep -F 'PATH="$FFDIR:$MIDIR:$PATH"' "$tmp/usr/bin/muksmatt"
-          grep -F 'PATH="$FFDIR:$MIDIR:$PATH"' "$tmp/usr/bin/muksmatt-cli"
+          grep -F 'PATH="$FFDIR:$MIDIR:$EACDIR:$BDDIR:$PATH"' "$tmp/usr/bin/muksmatt"
+          grep -F 'PATH="$FFDIR:$MIDIR:$EACDIR:$BDDIR:$PATH"' "$tmp/usr/bin/muksmatt-cli"
           grep -F 'LD_LIBRARY_PATH="$FFDIR' "$tmp/usr/bin/muksmatt"
           grep -F 'LD_LIBRARY_PATH="$FFDIR' "$tmp/usr/bin/muksmatt-cli"
           ! grep -q 'command -v ffmpeg' "$tmp/usr/bin/muksmatt"
@@ -252,6 +254,8 @@ jobs:
           test -x "$cache/muksmatt/standalone/"*/ffmpeg
           test -x "$cache/muksmatt/standalone/"*/ffprobe
           test -x "$cache/muksmatt/standalone/"*/mediainfo
+          test -x "$cache/muksmatt/standalone/"*/eac3to_4.02_linux_test/eac3to
+          test -x "$cache/muksmatt/standalone/"*/bdinfo-rs
           test -x "$cache/muksmatt/standalone/"*/muksmatt-bluray-nav
           test -e "$cache/muksmatt/standalone/"*/lib/libaacs.so.0
           test -e "$cache/muksmatt/standalone/"*/lib/libbdplus.so.0

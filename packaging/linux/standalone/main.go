@@ -46,6 +46,12 @@ func indexPayload() error {
 		}
 		name := strings.TrimPrefix(path, "payload/")
 		mode := fs.FileMode(0o644)
+		base := filepath.Base(name)
+		switch base {
+		case "eac3to", "bdinfo-rs", "ffmpeg", "ffprobe", "mediainfo",
+			"muksmatt-bin", "muksmatt-cli-bin", "muksmatt-bluray-nav", "graphics-probe":
+			mode = 0o755
+		}
 		if !strings.Contains(name, "/") {
 			mode = 0o755
 		}
@@ -301,6 +307,20 @@ func selfTest(root string, env []string) error {
 		if err != nil {
 			return fmt.Errorf("%s self-test failed: %v: %s", filepath.Base(args[0]), err, strings.TrimSpace(string(out)))
 		}
+	}
+	eac := filepath.Join(root, "eac3to_4.02_linux_test", "eac3to")
+	info, err := os.Stat(eac)
+	if err != nil || info.Mode()&0o111 == 0 {
+		return fmt.Errorf("bundled eac3to is missing or not executable")
+	}
+	eacCmd := exec.Command(eac)
+	eacCmd.Env = env
+	eacOut, _ := eacCmd.CombinedOutput()
+	if !bytes.Contains(bytes.ToLower(eacOut), []byte("eac3to")) {
+		return fmt.Errorf("bundled eac3to did not identify itself: %s", strings.TrimSpace(string(eacOut)))
+	}
+	if _, err := os.Stat(filepath.Join(root, "bdinfo-rs")); err != nil {
+		return fmt.Errorf("bundled bdinfo-rs is missing")
 	}
 	return nil
 }

@@ -503,6 +503,8 @@ jobs:
           test -x "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffmpeg"
           test -x "$tmp/usr/lib/muksmatt/ffprobe-bin/ffprobe" || test -x "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffprobe"
           test -x "$tmp/usr/lib/muksmatt/mediainfo-bin/mediainfo"
+          test -x "$tmp/usr/lib/muksmatt/eac3to_4.02_linux_test/eac3to"
+          test -x "$tmp/usr/lib/muksmatt/bdinfo/bdinfo-rs"
           test -e "$tmp/usr/lib/muksmatt/ffmpeg-bin/libdvdcss.so.2"
           test -s "$tmp/usr/share/doc/muksmatt/libdvdcss-1.6.0-source.tar.xz"
           test -x "$tmp/usr/lib/muksmatt/app/muksmatt-bluray-nav"

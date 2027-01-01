@@ -9,7 +9,7 @@ muKsMaTT version numbers on `main` are the product version. Historical MattRip a
 - Remux and demux always write `eac3to.log.txt` beside the MKV or inside the demux folder.
 - Blu-ray remux and demux write `BDINFO.<volume label>.txt` for the source disc, beside the BDMV folder or ISO, using bundled bdinfo-rs 5.0.0. The report is not placed with the output. An encrypted disc gets `BDINFO.txt` beside the source instead of a measured report.
 - Android/ChromeOS remains the app in `android/` (`io.github.maas3n.muksmatt`). It keeps the native FFmpeg remux engine because eac3to has no Android build. A filesystem Blu-ray source can write its BDInfo report beside the source with bundled bdinfo-rs.
-- The macOS release bundles Apple Silicon FFmpeg 7.1.1 (GPL, dvdvideo and bluray), FFprobe, libdvdcss 1.6.0, MediaInfo, bdinfo-rs, and muksmatt-bluray-nav. eac3to is not included because it has no macOS build.
+- Linux `.deb` and standalone both require the unmodified eac3to 4.02 test build, and the standalone extracts that binary as executable.
 - The Windows About text no longer claims a native IFO chapter parser. Chapters come from FFmpeg `dvdvideo` with libdvdread/libdvdnav.
 - Source drops `tmp/port_android_libdvd_plan.py` and the base64 Android debug blobs.
 - Published v0.0.3 binaries are unchanged. This version is source-only until a release is cut.
