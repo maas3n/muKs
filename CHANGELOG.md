@@ -6,7 +6,7 @@ muKsMaTT version numbers on `main` are the product version. Historical MattRip a
 
 - The application source now lives in this repository. A clone of `main` is the program. Release packaging no longer string-replaces a previous source tarball.
 - One product version: **0.0.4**. The Go module is `github.com/maas3n/muKs`. User-facing binaries stay `muksmatt` (GUI) and `muksmatt-cli` (CLI).
-- DVD demux has one CLI command, `demux`, and one output layout (the REMUX/DEMUX tab). `advanced demux` is removed. The ADVANCED tab can still demux a checked selection in the GUI.
+- Remux and demux call eac3to. FFmpeg remains for scanning, metadata, and ADVANCED multi-file mux.
 - The Windows About text no longer claims a native IFO chapter parser. Chapters come from FFmpeg `dvdvideo` with libdvdread/libdvdnav.
 - Source drops `tmp/port_android_libdvd_plan.py` and the base64 Android debug blobs.
 - Published v0.0.3 binaries are unchanged. This version is source-only until a release is cut.

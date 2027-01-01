@@ -34,7 +34,16 @@ func desktopCLI() {
 		printCLIUsage()
 	case "tools", "doctor":
 		t := mustTools(ctx, false)
+		eac3to := t.eac3to
+		if eac3to == "" {
+			if found, err := eac3toExecutable(t); err == nil {
+				eac3to = found
+			} else {
+				eac3to = err.Error()
+			}
+		}
 		fmt.Println("FFmpeg:", t.ffmpeg, "FFprobe:", t.ffprobe)
+		fmt.Println("eac3to:", eac3to)
 	case "scan":
 		cliScan(ctx, os.Args[2:])
 	case "metadata":
@@ -75,9 +84,9 @@ Usage:
 
 SOURCE may be a DVD directory/VIDEO_TS structure, ISO image, or physical DVD drive (for example D: or /dev/sr0).
 If --title is omitted, muKsMaTT scans the disc and selects the longest title.
-DVD demux reads the title directly and does not create an MKV. It uses the REMUX/DEMUX output layout.
---video mpeg2 exports elementary MPEG-2; --video vob writes video in .VOB.
---streams uses absolute stream indexes from metadata; --no-chapters skips chapter files.
+DVD demux reads the title directly with eac3to and does not create an MKV.
+--streams are eac3to track numbers (run "eac3to SOURCE" to list them), not FFprobe indexes.
+Omit --streams to demux every track eac3to extracts. --no-chapters skips the chapter file written by muKsMaTT.
 
 Batch mode accepts movie folders with VIDEO_TS subfolders and unmounted .iso files.
 Each movie is scanned through FFmpeg dvdvideo/libdvdread/libdvdnav, the longest title

@@ -59,7 +59,7 @@ type ffprobeChapterResult struct {
 		Tags      map[string]string `json:"tags"`
 	} `json:"chapters"`
 }
-type toolPaths struct{ ffmpeg, ffprobe, mediainfo, source string }
+type toolPaths struct{ ffmpeg, ffprobe, mediainfo, eac3to, source string }
 type progressFunc func(float64, string)
 
 func noopProgress(float64, string) {}
@@ -598,23 +598,14 @@ func remuxTitle(ctx context.Context, src string, title titleInfo, outDir string,
 	if progress == nil {
 		progress = noopProgress
 	}
-	progress(0, fmt.Sprintf("Remuxing title %d with fixed timestamps…", title.Number))
-	args := []string{"-hide_banner", "-nostdin", "-y"}
-	args = appendDesktopDVDInput(args, title.Number, src)
-	mapArgs, mapErr := ffmpegStreamMapArgs(streamIndexes)
-	if mapErr != nil {
-		return "", mapErr
+	progress(0, fmt.Sprintf("Remuxing title %d with eac3to…", title.Number))
+	bin, binErr := eac3toExecutable(tools)
+	if binErr != nil {
+		return "", binErr
 	}
-	args = append(args, mapArgs...)
-	args = append(args, "-c", "copy", "-map_metadata", "0")
-	if preserve {
-		args = append(args, "-map_chapters", "0")
-	} else {
-		args = append(args, "-map_chapters", "-1")
-	}
-	args = append(args, "-progress", "pipe:1", "-nostats", partial)
-	cmd := exec.CommandContext(ctx, tools.ffmpeg, args...)
-	configureDVDLibrarySearch(cmd, tools.ffmpeg)
+	args := eac3toRemuxArgs(src, title.Number, partial)
+	cmd := exec.CommandContext(ctx, bin, args...)
+	configureDVDLibrarySearch(cmd, bin)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return "", err
@@ -635,15 +626,8 @@ func remuxTitle(ctx context.Context, src string, title titleInfo, outDir string,
 			break
 		}
 		line := scanner.Text()
-		if strings.HasPrefix(line, "out_time_us=") {
-			us, _ := strconv.ParseInt(strings.TrimPrefix(line, "out_time_us="), 10, 64)
-			if title.Duration > 0 && us > 0 {
-				ratio := float64(time.Duration(us)*time.Microsecond) / float64(title.Duration)
-				if ratio > .995 {
-					ratio = .995
-				}
-				progress(ratio, fmt.Sprintf("Remuxing title %d with fixed timestamps… %d%%", title.Number, int(ratio*100)))
-			}
+		if strings.Contains(line, "%") {
+			progress(0, fmt.Sprintf("Remuxing title %d with eac3to… %s", title.Number, strings.TrimSpace(line)))
 		}
 	}
 	waitErr := cmd.Wait()
@@ -652,7 +636,7 @@ func remuxTitle(ctx context.Context, src string, title titleInfo, outDir string,
 		return "", ctx.Err()
 	}
 	if waitErr != nil {
-		return "", fmt.Errorf("FFmpeg remux failed: %s", tail(errBuf.String(), 5000))
+		return "", fmt.Errorf("eac3to remux failed: %s", tail(errBuf.String(), 5000))
 	}
 	if err := validateAndSyncOutput(partial); err != nil {
 		return "", err

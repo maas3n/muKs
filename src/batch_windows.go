@@ -91,21 +91,13 @@ func remuxDVDWindows(ctx context.Context, src string, title titleInfo, outDir st
 			_ = os.Remove(partial)
 		}
 	}()
-	progress(0, fmt.Sprintf("Remuxing longest title %d with fixed timestamps and all streams…", title.Number))
-	args := []string{"-hide_banner", "-nostdin", "-y"}
-	args = appendDesktopDVDInput(args, title.Number, src)
-	maps, err := ffmpegStreamMapArgs(indexes)
+	progress(0, fmt.Sprintf("Remuxing longest title %d with eac3to…", title.Number))
+	bin, err := eac3toExecutable(tools)
 	if err != nil {
 		return "", err
 	}
-	args = append(args, maps...)
-	chapterMap := "-1"
-	if chapters {
-		chapterMap = "0"
-	}
-	args = append(args, "-c", "copy", "-map_metadata", "0", "-map_chapters", chapterMap, partial)
-	if _, err := runHidden(ctx, tools.ffmpeg, args...); err != nil {
-		return "", fmt.Errorf("FFmpeg batch remux failed: %w", err)
+	if _, err := runHidden(ctx, bin, eac3toRemuxArgs(src, title.Number, partial)...); err != nil {
+		return "", fmt.Errorf("eac3to batch remux failed: %w", err)
 	}
 	if err := validateAndSyncOutput(partial); err != nil {
 		return "", err

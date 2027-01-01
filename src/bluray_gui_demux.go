@@ -122,24 +122,22 @@ func guiBlurayDemuxWithVideoMode(ctx context.Context, path string, playlistID in
 		}
 	}()
 
-	args := []string{"-hide_banner", "-v", "error", "-nostdin", "-n"}
-	input, err := blurayInputArgs(source, playlist)
+	bin, err := eac3toExecutable(tools)
 	if err != nil {
-		return "", err
+		return final, err
 	}
-	args = append(args, input...)
-	for _, item := range exports {
-		path := filepath.Join(final, fmt.Sprintf("track-%02d.%s", item.stream.Index, item.format.Extension))
-		args = blurayDemuxOutputArgs(args, item.stream, item.format, path)
+	input := playlist.File
+	if input == "" {
+		input = source.Input
 	}
-	if _, err = runMergerCommand(ctx, tools.ffmpeg, args...); err != nil {
-		return final, fmt.Errorf("Blu-ray stream extraction failed: %w", err)
-	}
-	for _, item := range exports {
-		path := filepath.Join(final, fmt.Sprintf("track-%02d.%s", item.stream.Index, item.format.Extension))
-		if err = validateAndSyncOutput(path); err != nil {
-			return final, err
+	tracks := make([]int, 0, len(exports))
+	if indexes != nil {
+		for _, item := range exports {
+			tracks = append(tracks, item.stream.Index)
 		}
+	}
+	if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(input, 0, tracks)...); err != nil {
+		return final, fmt.Errorf("eac3to Blu-ray demux failed: %w", err)
 	}
 	if chapters && len(playlist.Chapters) > 0 {
 		var b strings.Builder

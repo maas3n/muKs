@@ -81,7 +81,7 @@ func remuxMKV(ctx context.Context, tools toolPaths, source, output string, index
 	if _, err := os.Stat(final); !os.IsNotExist(err) {
 		return "", fmt.Errorf("output already exists or is inaccessible: %s", final)
 	}
-	maps, err := ffmpegStreamMapArgs(indexes)
+	bin, err := eac3toExecutable(tools)
 	if err != nil {
 		return "", err
 	}
@@ -90,14 +90,7 @@ func remuxMKV(ctx context.Context, tools toolPaths, source, output string, index
 		return "", err
 	}
 	defer os.Remove(partial)
-	args := appendDesktopMediaInput([]string{"-hide_banner", "-v", "error", "-nostdin", "-y"}, source)
-	args = append(args, maps...)
-	chapterMap := "-1"
-	if chapters {
-		chapterMap = "0"
-	}
-	args = append(args, "-c", "copy", "-map_metadata", "0", "-map_chapters", chapterMap, "-f", "matroska", partial)
-	if _, err = runMergerCommand(ctx, tools.ffmpeg, args...); err != nil {
+	if _, err = runEac3to(ctx, bin, "", eac3toRemuxArgs(source, 0, partial)...); err != nil {
 		return "", err
 	}
 	if err = validateAndSyncOutput(partial); err != nil {
@@ -162,53 +155,31 @@ func demuxTab(ctx context.Context, tools toolPaths, source string, title int, ou
 	if err = json.Unmarshal(data, &probe); err != nil {
 		return "", err
 	}
-	// dvdvideo supplies the IFO palette but may omit VobSub canvas extradata.
-	// Only use the DVD picture dimensions here; an arbitrary MKV video may
-	// have been resized independently of its subtitle canvas.
-	var dvdWidth, dvdHeight int
-	if !isMKVSource(source) {
-		for _, stream := range probe.Streams {
-			if stream.Kind == "video" && stream.Width > 0 && stream.Height > 0 {
-				dvdWidth, dvdHeight = stream.Width, stream.Height
-				break
-			}
-		}
-	}
 	selected := map[int]bool{}
 	for _, i := range indexes {
 		selected[i] = true
 	}
-	type export struct {
-		index           int
-		format          demuxFormat
-		extra, language string
-	}
-	var exports []export
+	var found int
 	for _, s := range probe.Streams {
-		if indexes != nil && !selected[s.Index] {
-			continue
-		}
 		if s.Kind != "video" && s.Kind != "audio" && s.Kind != "subtitle" {
 			continue
 		}
-		f, e := streamDemuxFormat(s.Codec, dvdVideo)
-		if e != nil {
-			return "", e
+		if indexes != nil && !selected[s.Index] {
+			continue
 		}
-		exports = append(exports, export{s.Index, f, s.Extra, s.Tags["language"]})
+		found++
 		delete(selected, s.Index)
 	}
 	if len(selected) > 0 {
 		return "", errors.New("selected stream is no longer available; scan again")
 	}
-	if len(exports) == 0 {
+	if found == 0 {
 		return "", errors.New("select at least one track")
 	}
 	base := strings.TrimSuffix(filepath.Base(source), filepath.Ext(source))
 	if !isMKVSource(source) {
 		base = dvdSourceBaseName(source) + fmt.Sprintf("-title-%02d", title)
 	}
-	// Reserve a new output directory; never overwrite a previous export.
 	final, err = os.MkdirTemp(output, base+"-demux-")
 	if err != nil {
 		return "", err
@@ -218,35 +189,16 @@ func demuxTab(ctx context.Context, tools toolPaths, source string, title int, ou
 			os.RemoveAll(final)
 		}
 	}()
-	args = []string{"-hide_banner", "-v", "error", "-nostdin", "-n"}
-	if isMKVSource(source) {
-		args = append(args, "-copyts")
-	}
-	args = tabInput(args, source, title)
-	for _, e := range exports {
-		name := filepath.Join(final, fmt.Sprintf("track-%02d.%s", e.index, e.format.Extension))
-		args = append(args, "-map", fmt.Sprintf("0:%d", e.index), "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1")
-		if e.format.Filter != "" {
-			args = append(args, "-bsf:v", e.format.Filter)
-		}
-		if e.format.Muxer == "vob" {
-			args = append(args, "-muxdelay", "0", "-preload", "0")
-		}
-		args = append(args, "-f", e.format.Muxer, name)
-	}
-	if _, err = runMergerCommand(ctx, tools.ffmpeg, args...); err != nil {
+	bin, err := eac3toExecutable(tools)
+	if err != nil {
 		return final, err
 	}
-	for _, e := range exports {
-		name := filepath.Join(final, fmt.Sprintf("track-%02d.%s", e.index, e.format.Extension))
-		if err = validateAndSyncOutput(name); err != nil {
-			return final, err
-		}
-		if e.format.Extension == "sub" {
-			if err = writeVobSubIndex(name, e.extra, e.language, dvdWidth, dvdHeight); err != nil {
-				return final, err
-			}
-		}
+	titleForTool := title
+	if isMKVSource(source) {
+		titleForTool = 0
+	}
+	if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(source, titleForTool, indexes)...); err != nil {
+		return final, err
 	}
 	if chapters && len(probe.Chapters) > 0 {
 		var b strings.Builder

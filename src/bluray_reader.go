@@ -333,28 +333,16 @@ func remuxBlurayPlaylist(ctx context.Context, tools toolPaths, source bluraySour
 		return err
 	}
 	defer os.Remove(partial)
-	metadataFile := ""
-	if chapters && len(playlist.Chapters) != 0 {
-		temp, err := os.CreateTemp(filepath.Dir(output), ".muksmatt-bluray-chapters-*.ffmeta")
-		if err != nil {
-			return err
-		}
-		metadataFile = temp.Name()
-		defer os.Remove(metadataFile)
-		if _, err := temp.Write(blurayFFmetadata(playlist)); err != nil {
-			_ = temp.Close()
-			return err
-		}
-		if err := temp.Close(); err != nil {
-			return err
-		}
-	}
-	args, err := blurayRemuxArgs(source, playlist, streams, metadataFile, partial)
+	bin, err := eac3toExecutable(tools)
 	if err != nil {
 		return err
 	}
-	if _, err := runMergerCommand(ctx, tools.ffmpeg, args...); err != nil {
-		return fmt.Errorf("libbluray Blu-ray remux failed (confirm disc read access/AACS/BD+ support): %w", err)
+	input := playlist.File
+	if input == "" {
+		input = source.Input
+	}
+	if _, err := runEac3to(ctx, bin, "", eac3toRemuxArgs(input, 0, partial)...); err != nil {
+		return fmt.Errorf("eac3to Blu-ray remux failed: %w", err)
 	}
 	if err := verifyBlurayRemux(ctx, tools.ffprobe, partial, streams); err != nil {
 		return err

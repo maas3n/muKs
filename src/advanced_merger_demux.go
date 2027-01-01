@@ -135,15 +135,11 @@ func demuxMerger(ctx context.Context, tools toolPaths, selected []mergerStream, 
 		}
 		type streamMeta struct {
 			Codec, Extra, Language string
-			Width, Height           int
+			Width, Height          int
 		}
 		streamByIndex := map[int]streamMeta{}
-		var dvdWidth, dvdHeight int
 		for _, s := range probe.Streams {
 			streamByIndex[s.Index] = streamMeta{s.Codec, s.Extra, s.Tags["language"], s.Width, s.Height}
-			if g.title > 0 && s.Kind == "video" && dvdWidth == 0 && s.Width > 0 && s.Height > 0 {
-				dvdWidth, dvdHeight = s.Width, s.Height
-			}
 		}
 		stem := strings.TrimSuffix(filepath.Base(g.path), filepath.Ext(g.path))
 		if g.title > 0 {
@@ -176,30 +172,16 @@ func demuxMerger(ctx context.Context, tools toolPaths, selected []mergerStream, 
 			path := filepath.Join(final, fmt.Sprintf("%s-track-%02d.%s", prefix, selectedStream.Track.Index, format.Extension))
 			exports = append(exports, export{selectedStream.Track.Index, format, meta.Extra, meta.Language, path})
 		}
-		args := []string{"-hide_banner", "-v", "error", "-nostdin", "-n"}
-		args = appendMergerDemuxInput(args, g.path, g.title, true)
-		for _, e := range exports {
-			args = append(args, "-map", fmt.Sprintf("0:%d", e.index), "-c", "copy", "-map_metadata", "-1", "-map_chapters", "-1")
-			if e.format.Filter != "" {
-				args = append(args, "-bsf:v", e.format.Filter)
-			}
-			if e.format.Muxer == "vob" {
-				args = append(args, "-muxdelay", "0", "-preload", "0")
-			}
-			args = append(args, "-f", e.format.Muxer, e.path)
+		bin, binErr := eac3toExecutable(tools)
+		if binErr != nil {
+			return final, binErr
 		}
-		if _, err = runMergerCommand(ctx, tools.ffmpeg, args...); err != nil {
+		tracks := make([]int, 0, len(exports))
+		for _, e := range exports {
+			tracks = append(tracks, e.index)
+		}
+		if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(g.path, g.title, tracks)...); err != nil {
 			return final, err
-		}
-		for _, e := range exports {
-			if err = validateAndSyncOutput(e.path); err != nil {
-				return final, err
-			}
-			if e.format.Extension == "sub" {
-				if err = writeVobSubIndex(e.path, e.extra, e.language, dvdWidth, dvdHeight); err != nil {
-					return final, err
-				}
-			}
 		}
 		if g.chapters {
 			if len(probe.Chapters) == 0 {

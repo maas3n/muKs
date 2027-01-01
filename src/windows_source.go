@@ -426,28 +426,16 @@ func remuxSelected(ctx context.Context) error {
 	}
 	defer os.Remove(partial)
 	preserveChapters := isChecked(app.preserveChapters)
-	setStatus(fmt.Sprintf("Remuxing title %d with fixed timestamps to %s…", t.Number, filepath.Base(final)))
+	_ = preserveChapters
+	setStatus(fmt.Sprintf("Remuxing title %d with eac3to to %s…", t.Number, filepath.Base(final)))
 	setProgress(0)
-	args := []string{"-hide_banner", "-nostdin", "-y"}
-	args = appendDesktopDVDInput(args, t.Number, src)
-	selected, hasSelection := windowsSelectedTrackIndexes(src, t.Number)
-	mapArgs, mapErr := ffmpegStreamMapArgs(nil)
-	if hasSelection {
-		mapArgs, mapErr = ffmpegStreamMapArgs(selected)
+	bin, binErr := eac3toExecutable(tools)
+	if binErr != nil {
+		return binErr
 	}
-	if mapErr != nil {
-		return mapErr
-	}
-	args = append(args, mapArgs...)
-	args = append(args, "-c", "copy", "-map_metadata", "0")
-	if preserveChapters {
-		args = append(args, "-map_chapters", "0")
-	} else {
-		args = append(args, "-map_chapters", "-1")
-	}
-	args = append(args, "-progress", "pipe:1", "-nostats", partial)
-	log.Printf("ffmpeg remux: title=%d source=%q output=%q preserve_chapters=%t", t.Number, src, final, preserveChapters)
-	cmd := exec.CommandContext(ctx, tools.ffmpeg, args...)
+	args := eac3toRemuxArgs(src, t.Number, partial)
+	log.Printf("eac3to remux: title=%d source=%q output=%q", t.Number, src, final)
+	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -458,7 +446,7 @@ func remuxSelected(ctx context.Context) error {
 		return err
 	}
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("could not start FFmpeg: %w", err)
+		return fmt.Errorf("could not start eac3to: %w", err)
 	}
 	var errBuf bytes.Buffer
 	doneErr := make(chan struct{})
@@ -492,7 +480,7 @@ func remuxSelected(ctx context.Context) error {
 		if strings.TrimSpace(detail) == "" {
 			detail = waitErr.Error()
 		}
-		return fmt.Errorf("FFmpeg remux failed:\n\n%s", detail)
+		return fmt.Errorf("eac3to remux failed:\n\n%s", detail)
 	}
 	if err := finalizeRemuxOutput(partial, final); err != nil {
 		return fmt.Errorf("remux finished but output finalization failed:\n%s\n\n%v", partial, err)
@@ -508,6 +496,7 @@ type toolPaths struct {
 	ffmpeg    string
 	ffprobe   string
 	mediainfo string
+	eac3to    string
 }
 
 func chooseWindowsDemux() {
