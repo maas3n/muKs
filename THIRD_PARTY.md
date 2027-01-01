@@ -12,6 +12,19 @@ Remux and demux call eac3to. The package is bundled unmodified. Its license allo
   SHA-256: `1af3712d1f4bb85d240364d61a79fc8e1197b085dc67c072bb798d122eec1dea`
 - License: freeware, Copyright Mathias Rauen. The Windows package includes `license.txt` and `legal stuff/`.
 
+## bdinfo-rs
+
+Blu-ray remux and demux write a BDInfo report with [bdinfo-rs](https://github.com/agentjp/bdinfo-rs) 5.0.0. The binary is unmodified. LGPL-2.1-or-later source is the tagged GitHub release.
+
+- Windows: `bdinfo-rs-x86_64-pc-windows-msvc.zip`
+  SHA-256: `a791bf8de42a6717f44c63bacebf4edd346f050012e45ddc9a56b20a022eaac9`
+- Linux: `bdinfo-rs-x86_64-unknown-linux-musl.tar.gz` (static musl binary)
+  SHA-256: `1533c1abdc88fc557b50a6cee6255d1769b7d5998581a64a2417f3f1a8a0c184`
+- License: LGPL-2.1-or-later. Each package keeps `LICENSE`, `README.md`, and `CHANGELOG.md` beside `bdinfo-rs`.
+- Source: https://github.com/agentjp/bdinfo-rs/releases/tag/v5.0.0
+
+bdinfo-rs refuses to measure an AACS-encrypted disc. A decrypted BDMV folder or decrypted ISO is required for `BDINFO.<label>.txt`.
+
 ## Inherited MattMux Windows 1.2.0 provenance
 
 ### FFmpeg / FFprobe

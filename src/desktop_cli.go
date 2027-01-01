@@ -44,6 +44,15 @@ func desktopCLI() {
 		}
 		fmt.Println("FFmpeg:", t.ffmpeg, "FFprobe:", t.ffprobe)
 		fmt.Println("eac3to:", eac3to)
+		bdinfo := t.bdinfo
+		if bdinfo == "" {
+			if found, err := bdinfoExecutable(t); err == nil {
+				bdinfo = found
+			} else {
+				bdinfo = err.Error()
+			}
+		}
+		fmt.Println("bdinfo-rs:", bdinfo)
 	case "scan":
 		cliScan(ctx, os.Args[2:])
 	case "metadata":
