@@ -347,5 +347,9 @@ func remuxBlurayPlaylist(ctx context.Context, tools toolPaths, source bluraySour
 	if err := verifyBlurayRemux(ctx, tools.ffprobe, partial, streams); err != nil {
 		return err
 	}
-	return finalizeRemuxOutput(partial, output)
+	if err := finalizeRemuxOutput(partial, output); err != nil {
+		return err
+	}
+	_ = writeBDInfoLog(ctx, tools, source, playlist.Number, filepath.Dir(output))
+	return nil
 }

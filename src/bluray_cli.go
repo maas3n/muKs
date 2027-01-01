@@ -36,7 +36,9 @@ func cliBluray(ctx context.Context, args []string) {
 		fmt.Printf("%-10s %-14s %-10s %s\n", "PLAYLIST", "DURATION", "CHAPTERS", "DEFAULT")
 		for _, playlist := range playlists {
 			mark := ""
-			if playlist.Number == best.Number { mark = "longest" }
+			if playlist.Number == best.Number {
+				mark = "longest"
+			}
 			fmt.Printf("%05d      %-14s %-10d %s\n", playlist.Number, playlist.Duration(), len(playlist.Chapters), mark)
 		}
 		fmt.Fprintln(os.Stderr, "Select the intended playlist explicitly with --playlist (longest can be a looping/decoy playlist).")
@@ -127,6 +129,8 @@ func blurayCLIUsage() string {
 Use scan first to select the correct MPLS playlist; the longest can be fake.
 M2TS remux includes compatible video/audio/PGS streams but no chapters or SRT text subtitles.
 DEMUX reads directly through libbluray and produces separate elementary tracks, without an intermediate MKV.
+A Blu-ray remux or demux also writes BDINFO.<volume label>.txt beside the MKV, the M2TS, or inside the demux folder.
+bdinfo-rs can measure a decrypted BDMV folder or decrypted ISO. An AACS-encrypted disc gets BDINFO.txt explaining why.
 --video m2ts means video-only M2TS plus separate audio/subtitle files.
 --video both exports both native video and video-only M2TS alongside audio/subtitle files.`
 }
@@ -164,13 +168,17 @@ func cliSelectedBlurayPlaylist(ctx context.Context, raw, requested string) (blur
 
 func blurayCLIInventory(playlist blurayPlaylist, streams []blurayStream) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Blu-ray playlist %05d — %s — %d chapters\n", playlist.Number, playlist.Duration(), len(playlist.Chapters))
+	fmt.Fprintf(&b, "Blu-ray playlist %05d \u2014 %s \u2014 %d chapters\n", playlist.Number, playlist.Duration(), len(playlist.Chapters))
 	fmt.Fprintf(&b, "%-6s %-9s %-12s %-8s %-23s %s\n", "INDEX", "TYPE", "PID", "LANG", "CODEC", "TITLE")
 	for _, s := range streams {
 		pid := "-"
-		if s.PID > 0 { pid = fmt.Sprintf("0x%04x", s.PID) }
+		if s.PID > 0 {
+			pid = fmt.Sprintf("0x%04x", s.PID)
+		}
 		language := s.Language
-		if language == "" { language = "und" }
+		if language == "" {
+			language = "und"
+		}
 		fmt.Fprintf(&b, "%-6d %-9s %-12s %-8s %-23s %s\n", s.Index, s.Kind, pid, language, s.Codec, bluRayStreamDisplayTitle(s))
 	}
 	return b.String()
@@ -180,19 +188,33 @@ func blurayCLIInventory(playlist blurayPlaylist, streams []blurayStream) string 
 // selected streams. No MKV intermediary is created. Chapter rows are omitted.
 func cliBlurayMuxM2TS(ctx context.Context, tools toolPaths, source bluraySource, playlist blurayPlaylist, output string, indexes []int) error {
 	available, err := probeBlurayPlaylist(ctx, tools, source, playlist)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	selected, err := selectedBlurayStreams(available, indexes)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	rows := make([]mergerStream, 0, len(selected))
 	for _, s := range selected {
 		rows = append(rows, mergerStream{
 			Path: source.Input, BluRay: true, BluRayPlaylist: playlist.Number,
-			Track: trackOption{Index:s.Index, Kind:s.Kind, Codec:s.Codec, Language:s.Language, Title:bluRayStreamDisplayTitle(s), Channels:s.Channels},
+			Track: trackOption{Index: s.Index, Kind: s.Kind, Codec: s.Codec, Language: s.Language, Title: bluRayStreamDisplayTitle(s), Channels: s.Channels},
 		})
 	}
-	if err := validateAdvancedM2TSStreams(rows); err != nil { return err }
+	if err := validateAdvancedM2TSStreams(rows); err != nil {
+		return err
+	}
 	abs, err := filepath.Abs(output)
-	if err != nil { return err }
-	if err := os.MkdirAll(filepath.Dir(abs), 0755); err != nil { return err }
-	return muxMerger(ctx, tools, rows, "", abs)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(abs), 0755); err != nil {
+		return err
+	}
+	if err := muxMerger(ctx, tools, rows, "", abs); err != nil {
+		return err
+	}
+	_ = writeBDInfoLog(ctx, tools, source, playlist.Number, filepath.Dir(abs))
+	return nil
 }
