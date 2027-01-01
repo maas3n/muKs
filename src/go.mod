@@ -1,10 +1,10 @@
 module github.com/maas3n/muKs
 
-go 1.23.0
+go 1.26.0
 
 require (
 	fyne.io/fyne/v2 v2.8.0
-	golang.org/x/sys v0.30.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
