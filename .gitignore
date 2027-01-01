@@ -1,0 +1,48 @@
+# Build outputs
+*.exe
+*.dll
+*.zip
+*.msi
+*.pdb
+
+# Go build/test artifacts
+*.test
+*.out
+coverage.out
+
+# Android build/generated native artifacts
+android/.gradle/
+android/**/build/
+android/.cxx/
+android/native/.work/
+android/app/src/main/jniLibs/
+android/app/src/main/assets/ffmpeg/
+
+# MattRip runtime data
+MattRipData/
+settings.json
+*.log
+*.partial.mkv
+
+# Python generated files
+__pycache__/
+*.pyc
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.bak
+tmp/
+.github/debug-build-parts/
+
+# Android signing private material
+*.jks
+*.keystore
+*.p12
+*.pfx
+signing-private/

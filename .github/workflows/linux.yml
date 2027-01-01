@@ -1,0 +1,268 @@
+name: Linux
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MATTRIP_CI_VERSION: '0.0.0-dev'
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.27.1
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.1'
+          cache: false
+
+      - name: Install Linux build prerequisites
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc g++ cmake meson ninja-build curl xz-utils file ffmpeg mediainfo dvdauthor genisoimage \
+            libgl1-mesa-dev libgl1-mesa-dri libglx-mesa0 libegl-mesa0 xvfb xorg-dev libwayland-dev libxkbcommon-dev libbluray-dev libaacs0 libbdplus0 libudfread0 pkg-config
+          # Match preinstalled transitive libraries to the current deb-src index.
+          # Ubuntu removes superseded security sources from that index.
+          sudo apt-get upgrade -y
+
+      - name: Compile libbluray ISO and drive navigation helper
+        run: |
+          cc -O2 -Wall -Wextra -Werror -o "$RUNNER_TEMP/muksmatt-bluray-nav" \
+            tools/bluray/bluray_nav.c $(pkg-config --cflags --libs libbluray)
+          test "$("$RUNNER_TEMP/muksmatt-bluray-nav" --version)" = "MUKSMATT_BD_NAV_1"
+
+      - name: Verify Go module metadata
+        working-directory: src
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+
+      - name: Test Linux GUI and batch core
+        working-directory: src
+        run: |
+          go test ./...
+          go vet ./...
+
+      - name: Test Linux CLI batch mode
+        working-directory: src
+        run: |
+          go test -tags cli ./...
+          go build -tags cli -trimpath -o /tmp/muksmatt-cli .
+          /tmp/muksmatt-cli --version
+          /tmp/muksmatt-cli --help >/tmp/muksmatt-help.txt 2>&1 || true
+          grep -F -- '--batch' /tmp/muksmatt-help.txt
+
+      - name: Validate authored Blu-ray BDMV and ISO with actual desktop CLI
+        run: bash scripts/test-bluray-desktop-cli.sh /tmp/muksmatt-cli "$RUNNER_TEMP/muksmatt-bluray-nav"
+
+      - name: Validate Debian preview version ordering
+        run: |
+          dpkg --compare-versions '1.4.1~alpha.1' lt '1.4.1~beta.1'
+          dpkg --compare-versions '1.4.1~beta.1' lt '1.4.1~rc.1'
+          dpkg --compare-versions '1.4.1~rc.1' lt '1.4.1'
+          dpkg --compare-versions '1.4.1' lt '1.4.2~alpha.1'
+
+      - name: Author real two-title VIDEO_TS fixture
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/muksmatt-batch-e2e"
+          root="$work/movies"
+          movie="$root/Integration Movie"
+          out="$work/out"
+          rm -rf "$work"
+          mkdir -p "$movie" "$out"
+
+          make_title() {
+            seconds="$1"
+            dest="$2"
+            ffmpeg -hide_banner -loglevel warning -y \
+              -f lavfi -i "testsrc2=size=720x480:rate=30000/1001" \
+              -f lavfi -i "sine=frequency=440:sample_rate=48000" \
+              -f lavfi -i "sine=frequency=880:sample_rate=48000" \
+              -t "$seconds" \
+              -map 0:v:0 -map 1:a:0 -map 2:a:0 \
+              -c:v mpeg2video -pix_fmt yuv420p -r 30000/1001 -g 18 -aspect 4:3 \
+              -b:v 2500k -maxrate 7000k -bufsize 1835008 \
+              -c:a ac3 -ar 48000 -b:a 192k \
+              -f dvd "$dest"
+            test -s "$dest"
+          }
+          make_title 1 "$work/short.mpg"
+          make_title 3 "$work/long.mpg"
+
+          cat >"$work/dvd.xml" <<EOF
+          <dvdauthor dest="$movie" format="ntsc">
+            <vmgm />
+            <titleset>
+              <titles>
+                <pgc><vob file="$work/short.mpg" /></pgc>
+              </titles>
+            </titleset>
+            <titleset>
+              <titles>
+                <pgc><vob file="$work/long.mpg" chapters="0,1.5" /></pgc>
+              </titles>
+            </titleset>
+          </dvdauthor>
+          EOF
+          if ! dvdauthor -x "$work/dvd.xml" 2>&1 | tee "$work/dvdauthor.log"; then
+            echo 'dvdauthor failed; generated XML follows:' >&2
+            cat "$work/dvd.xml" >&2
+            exit 1
+          fi
+          find "$movie" -maxdepth 2 -type f -printf '%P\n' | sort
+          test -s "$movie/VIDEO_TS/VIDEO_TS.IFO"
+          test -s "$movie/VIDEO_TS/VTS_01_0.IFO"
+          test -s "$movie/VIDEO_TS/VTS_02_0.IFO"
+
+      - name: Build GUI, CLI, self-contained DEB, tarballs and standalone
+        run: |
+          set -euo pipefail
+          bash packaging/linux/build-linux-release.sh "$MATTRIP_CI_VERSION"
+          bash packaging/linux/build-linux-standalone.sh "$MATTRIP_CI_VERSION"
+
+      - name: Inspect and validate Debian package
+        run: |
+          set -euo pipefail
+          deb="dist/linux-release/muKsMaTT-$MATTRIP_CI_VERSION-Linux-amd64.deb"
+          dpkg-deb --info "$deb"
+          dpkg-deb -f "$deb" Depends | grep -F 'libc6 (>= 2.38)'
+          dpkg-deb --contents "$deb"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          dpkg-deb --extract "$deb" "$tmp"
+          test -x "$tmp/usr/bin/muksmatt"
+          test -x "$tmp/usr/bin/muksmatt-cli"
+          test -x "$tmp/usr/lib/muksmatt/app/muksmatt-bin"
+          test -x "$tmp/usr/lib/muksmatt/app/muksmatt-cli-bin"
+          test -x "$tmp/usr/lib/muksmatt/app/muksmatt-bluray-nav"
+          test "$("$tmp/usr/lib/muksmatt/app/muksmatt-bluray-nav" --version)" = "MUKSMATT_BD_NAV_1"
+          dpkg-deb -f "$deb" Depends | grep -F "libaacs0"
+          dpkg-deb -f "$deb" Depends | grep -F "libbdplus0"
+          test -x "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffmpeg"
+          test -x "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffprobe"
+          test -x "$tmp/usr/lib/muksmatt/mediainfo-bin/mediainfo"
+          test -e "$tmp/usr/lib/muksmatt/ffmpeg-bin/libdvdcss.so.2"
+          test -s "$tmp/usr/share/doc/muksmatt/libdvdcss-1.6.0-source.tar.xz"
+          test ! -e "$tmp/usr/bin/ffmpeg"
+          test ! -e "$tmp/usr/bin/ffprobe"
+          test ! -e "$tmp/usr/bin/mediainfo"
+          grep -F 'PATH="$FFDIR:$MIDIR:$PATH"' "$tmp/usr/bin/muksmatt"
+          grep -F 'PATH="$FFDIR:$MIDIR:$PATH"' "$tmp/usr/bin/muksmatt-cli"
+          grep -F 'LD_LIBRARY_PATH="$FFDIR' "$tmp/usr/bin/muksmatt"
+          grep -F 'LD_LIBRARY_PATH="$FFDIR' "$tmp/usr/bin/muksmatt-cli"
+          ! grep -q 'command -v ffmpeg' "$tmp/usr/bin/muksmatt"
+          ! grep -q 'command -v ffmpeg' "$tmp/usr/bin/muksmatt-cli"
+          "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffmpeg" -hide_banner -demuxers 2>/dev/null | grep dvdvideo
+          "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffprobe" -version | head -n 1
+          "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffmpeg" -protocols | grep -Eq "^[[:space:]]*bluray$"
+          "$tmp/usr/lib/muksmatt/ffmpeg-bin/ffprobe" -protocols | grep -Eq "^[[:space:]]*bluray$"
+          "$tmp/usr/lib/muksmatt/mediainfo-bin/mediainfo" --Version | head -n 4
+
+      - name: Real VIDEO_TS one-click batch integration
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/muksmatt-batch-e2e"
+          root="$work/movies"
+          out="$work/out"
+          log="$work/batch.log"
+          deb="dist/linux-release/muKsMaTT-$MATTRIP_CI_VERSION-Linux-amd64.deb"
+          pkg="$work/pkg"
+          dpkg-deb --extract "$deb" "$pkg"
+          cli="$pkg/usr/lib/muksmatt/app/muksmatt-cli-bin"
+          ffprobe="$pkg/usr/lib/muksmatt/ffmpeg-bin/ffprobe"
+          ffmpeg_private="$pkg/usr/lib/muksmatt/ffmpeg-bin/ffmpeg"
+          test -x "$cli"
+          test -x "$ffprobe"
+          "$ffmpeg_private" -hide_banner -demuxers 2>&1 | tee "$work/demuxers.txt"
+          grep -F dvdvideo "$work/demuxers.txt"
+
+          set +e
+          PATH="$pkg/usr/lib/muksmatt/ffmpeg-bin:$pkg/usr/lib/muksmatt/mediainfo-bin:$PATH" \
+            "$cli" --batch --log="$log" "$root" "$out"
+          batch_rc=$?
+          set -e
+          cat "$log" || true
+          if [[ $batch_rc -ne 0 ]]; then
+            echo "muksmatt-cli batch failed with exit code $batch_rc" >&2
+            exit "$batch_rc"
+          fi
+
+          final="$out/Integration Movie.mkv"
+          test -s "$final"
+          grep -F 'selected longest title 2' "$log"
+          "$ffprobe" -v error -show_streams "$final"
+          video_count="$("$ffprobe" -v error -select_streams v -show_entries stream=index -of csv=p=0 "$final" | wc -l)"
+          audio_count="$("$ffprobe" -v error -select_streams a -show_entries stream=index -of csv=p=0 "$final" | wc -l)"
+          test "$video_count" -eq 1
+          test "$audio_count" -eq 2
+
+      - name: Real unmounted ISO, CLI streams and Advanced Merger parity
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/muksmatt-batch-e2e"
+          pkg="$work/pkg"
+          export PATH="$pkg/usr/lib/muksmatt/ffmpeg-bin:$pkg/usr/lib/muksmatt/mediainfo-bin:$PATH"
+          cli="$pkg/usr/lib/muksmatt/app/muksmatt-cli-bin"
+          mkdir -p "$work/isos" "$work/selected"
+          genisoimage -quiet -dvd-video -udf -o "$work/isos/Integration.iso" "$work/movies/Integration Movie"
+          "$cli" scan "$work/isos/Integration.iso"
+          "$cli" metadata "$work/isos/Integration.iso" --title 2
+          "$cli" --batch "$work/isos"
+          test -s "$work/isos/Integration.mkv"
+          "$cli" remux "$work/isos/Integration.iso" --title 2 --streams 0 --no-chapters --output "$work/selected"
+          selected="$(find "$work/selected" -name '*.mkv' -print -quit)"
+          test -s "$selected"
+          test "$(ffprobe -v error -show_entries stream=index -of csv=p=0 "$selected" | wc -l)" -eq 1
+          test -z "$(ffprobe -v error -show_entries chapter=id -of csv=p=0 "$selected")"
+          export MATTRIP_TEST_DVD_ISO="$work/isos/Integration.iso"
+          export MATTRIP_TEST_DVD_FOLDER="$work/movies/Integration Movie"
+          (cd src && go test -tags cli -run TestRealDVDISOParity -v .)
+          python3 android/native/tests/make-dvd-demux-fixture.py "$work/demux-dvd"
+          genisoimage -quiet -dvd-video -udf -o "$work/demux-dvd.iso" "$work/demux-dvd/dvd"
+          export MATTRIP_TEST_DEMUX_DVD="$work/demux-dvd/dvd"
+          export MATTRIP_TEST_DEMUX_ISO="$work/demux-dvd.iso"
+          (cd src && go test -tags cli -run TestAuthoredDVDTabDemux -v .)
+
+      - name: Validate single-file standalone executable
+        run: |
+          set -euo pipefail
+          standalone="dist/linux-release/muKsMaTT-$MATTRIP_CI_VERSION-Linux-amd64Standalone"
+          test -x "$standalone"
+          file "$standalone" | grep -E 'ELF 64-bit.*x86-64'
+          cache="$(mktemp -d)"
+          trap 'rm -rf "$cache"' EXIT
+          XDG_CACHE_HOME="$cache" "$standalone" --standalone-self-test
+          python3 packaging/linux/test-standalone-libs.py
+          bash packaging/linux/test-standalone-clean.sh "$standalone"
+          test -x "$cache/muksmatt/standalone/"*/muksmatt-bin
+          test -x "$cache/muksmatt/standalone/"*/ffmpeg
+          test -x "$cache/muksmatt/standalone/"*/ffprobe
+          test -x "$cache/muksmatt/standalone/"*/mediainfo
+          test -x "$cache/muksmatt/standalone/"*/muksmatt-bluray-nav
+          test -e "$cache/muksmatt/standalone/"*/lib/libaacs.so.0
+          test -e "$cache/muksmatt/standalone/"*/lib/libbdplus.so.0
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: muKsMaTT-Linux-amd64-dev
+          path: |
+            dist/linux-release/*.deb
+            dist/linux-release/*.tar.gz
+            dist/linux-release/*Standalone
+            dist/linux-release/SHA256SUMS.txt
+          if-no-files-found: error

@@ -1,304 +1,634 @@
-[README.md](https://github.com/user-attachments/files/34453918/README.md)
 # muKsMaTT
 
-**DVD & Blu-ray remuxing, demuxing, and track management — in a desktop GUI or straight from your terminal.**
+**muKsMaTT** remuxes and demuxes DVD and Blu-ray without re-encoding, on Windows, Linux, and Android/ChromeOS.
 
-muKsMaTT is a Linux media utility for exploring DVD titles and Blu-ray playlists, inspecting their tracks, and choosing what to keep. **REMUX** supported streams into MKV or M2TS, or **DEMUX** video, audio, and subtitles into separate files. Its interface is built with **Go and Fyne**; the media workflows use FFmpeg and stream copying where supported, without unnecessary re-encoding.
+**Source version: 0.0.4** (this repository, not yet released as binaries).  
+**Published Linux packages: [v0.0.3](https://github.com/maas3n/muKs/releases/tag/v0.0.3).** Those binaries do not include the 0.0.4 source fixes.
 
-### !!everything has been tested, except DVD and Bluray decryption. i would really appreciate help testing on DVD/BD rom, encrypted physical disks!!
+The GUI is `muksmatt`. The CLI is `muksmatt-cli` (`muksmatt-cli.exe` on Windows). The Linux standalone accepts the same subcommands directly, and `--cli` still works.
 
-**Current version:** **[v0.0.3](https://github.com/maas3n/muKs/releases/tag/v0.0.3)** · **Linux x86-64 (amd64)** · Pre-release
+Encrypted DVD and Blu-ray discs are not validated. Test only discs you are allowed to process.
 
-<a href="docs/screenshots/source-menu.png">
-  <img src="docs/screenshots/source-menu.png" width="420" alt="muKsMaTT source menu showing DVD / MKV and Blu-ray">
-</a>
+## Download v0.0.3
 
-## Features
+Prefer the smaller packages. The standalone is an offline bundle and is about 580 MB because it embeds GPL FFmpeg, FFprobe, MediaInfo, libdvdcss, libdvdread/libdvdnav, and private GUI libraries.
 
-- **DVD and Blu-ray:** Open DVD ISO images, `VIDEO_TS` folders, and supported drives; inspect Blu-ray `BDMV` sources, supported ISOs, and accessible drives.
-- **REMUX / DEMUX:** Preserve supported original video/audio/subtitle tracks, choose stream indexes, and export chapter information where available.
-- **ADVANCED workspace:** Choose individual tracks for muxing or demuxing. DVD DEMUX reads the disc directly — **no intermediate MKV**.
-- **Batch workflow:** Remux collections of DVD inputs to MKV with optional logging.
-- **Real terminal CLI:** Run every CLI command through the standalone executable; the GUI's **CLI** tab provides convenient presets but is not required.
-- **Self-extracting standalone:** A Linux executable with bundled media tools, plus Debian, portable, and source distributions.
-
-## Download and installation
-
-All files are published under **[v0.0.3 on GitHub Releases](https://github.com/maas3n/muKs/releases/tag/v0.0.3)**.
-
-| Distribution | Download |
+| Package | What to get |
 | --- | --- |
-| **Linux standalone (recommended)** | [muKsMaTT-0.0.3-Linux-amd64Standalone](https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Linux-amd64Standalone) |
-| Debian / Ubuntu | [`.deb`](https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Linux-amd64.deb) |
+| Debian / Ubuntu (recommended if you use apt) | [`.deb`](https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Linux-amd64.deb) |
 | Portable Linux | [`.tar.gz`](https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Linux-amd64.tar.gz) |
-| Application source | [Source `.tar.gz`](https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Source.tar.gz) |
-| Bundled library sources | [Library sources `.tar.gz`](https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Linux-Library-Sources.tar.gz) |
-| Development bundle | [Development `.zip`](https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Linux-amd64-dev.zip) |
+| Standalone, only if you need every library inside one file | [Linux amd64 standalone](https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Linux-amd64Standalone) |
 | Checksums | [`SHA256SUMS.txt`](https://github.com/maas3n/muKs/releases/download/v0.0.3/SHA256SUMS.txt) |
 
-```bash
-# curl
-curl -fLO 'https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Linux-amd64Standalone'
+To build 0.0.4 yourself, clone this repository and follow [Build from source](#build-from-source). Do not apply the old release-tarball patch scripts. Those are gone.
 
-# wget (alternative)
-wget 'https://github.com/maas3n/muKs/releases/download/v0.0.3/muKsMaTT-0.0.3-Linux-amd64Standalone'
+## Third-party tools and licenses
+
+muKsMaTT is MIT. Desktop DVD work uses a **GPL** FFmpeg build (BtbN `autobuild-2026-09-08-23-15`, asset `ffmpeg-N-126479-g08cd8df29d-linux64-gpl.tar.xz`) because it needs the `dvdvideo` demuxer. If Linux has no suitable system FFmpeg, muKsMaTT downloads that pinned build, checks its SHA-256, and keeps it in the user cache. Self-contained packages also bundle FFprobe, MediaInfo, libdvdcss (GPL-2.0-or-later), and the DVD navigation libraries. Android's FFmpeg build is a separate LGPL configuration. Exact pins are in [`THIRD_PARTY.md`](THIRD_PARTY.md).
+
+## What muKsMaTT can do
+
+muKsMaTT keeps the established DVD and general-media workflows while adding **experimental Blu-ray support**. Supported video, audio, and subtitle streams are remuxed into Matroska (**MKV**) without a lossy re-encode. An important exception is **Blu-ray LPCM**: selected `pcm_bluray` audio is deliberately encoded as **lossless FLAC**, retaining decoded audio samples rather than passing the raw LPCM format through unchanged. The exact behavior depends on the source and workflow.
+
+### Blu-ray — experimental DVD-independent path
+
+Blu-ray support on Windows and Linux is available in **REMUX/DEMUX**, **ADVANCED**, and the in-app **CLI** tab (as well as the packaged desktop CLI). Android/ChromeOS has a separate experimental native SAF remux implementation. The desktop Blu-ray reader follows a selected MPLS playlist using libbluray and supports direct stream extraction without a temporary MKV.
+
+The desktop CLI recognizes accessible **BDMV disc-root folders**, **Blu-ray ISO images** and **optical-drive paths** where the OS grants access. It can scan MPLS playlists, display track PIDs/languages/codecs, directly DEMUX selected elementary streams (or video-only M2TS), and REMUX to MKV or M2TS. Use **--playlist** to explicitly select the correct title: deliberately looping or obfuscated playlists can be longer than the movie. MKV can preserve chapters and losslessly convert Blu-ray LPCM to FLAC; M2TS stream-copies compatible video/audio/PGS into one container and excludes chapters. Blu-ray CLI uses the same FFmpeg/FFprobe/libbluray tools as the GUI.
+
+**Desktop CLI examples** (use `muksmatt-cli.exe` on Windows, included in the Setup and Portable packages):
+
+```bash
+# List MPLS playlists, then inspect the correct one
+muksmatt-cli bluray scan "/path/to/bluray-disc-root"
+muksmatt-cli bluray tracks --playlist 00800 "/path/to/bluray-disc-root"
+
+# Remux selected Blu-ray streams into MKV, retaining playlist chapters
+muksmatt-cli bluray remux --playlist 00800 --output movie.mkv "/path/to/bluray-disc-root"
+
+# M2TS combines compatible video, audio and PGS (no chapters)
+muksmatt-cli bluray remux --playlist 00800 --output movie.m2ts "/path/to/bluray-disc-root"
+
+# Directly extract H.264 and a selected DTS/PGS stream; no temporary MKV
+muksmatt-cli bluray demux --playlist 00800 --output "/existing/output/folder" --streams 0,1,9 "/path/to/bluray-disc-root"
+
+# Alternatively demux both native video (.h264/.hevc) and video-only .m2ts
+muksmatt-cli bluray demux --playlist 00800 --output "/existing/output/folder" --video both "/path/to/bluray-disc-root"
 ```
 
-</details>
+Substitute an accessible `.iso` or supported optical-drive path for the disc root. Existing output files are not overwritten; for DEMUX, `--output` names an **existing directory** and the application creates its own extraction subfolder. The in-app **CLI** tab offers Blu-ray Scan / Tracks / REMUX / DEMUX templates; replace `SOURCE` and `OUTPUT_DIR` before running. On Linux the Standalone also accepts the `--cli` option.
 
-### Verify and launch
+**Blu-ray limitations:** CI has exercised *self-authored, unencrypted* BDMV and ISO fixtures, chapter mapping, stream selection, and LPCM-to-FLAC parity; genuine physical Blu-ray drives, protected commercial discs, real-device Android compatibility and **AACS/BD+ decryption** remain unverified. Bundled `libaacs`/`libbdplus` libraries do **not** imply working protection handling or bundled keys. The desktop FFmpeg `bluray:` protocol can reject playlists shorter than **180 seconds** ([issue #20](https://github.com/maas3n/muksmatt/issues/20)). Android USB optical-drive input is not a confirmed supported feature.
 
-Check the standalone download before executing it. Its **v0.0.3 SHA-256** is:
+For the actual qualification status, see the [Blu-ray real-media validation matrix](docs/BLURAY_REAL_MEDIA_VALIDATION.md), [beta release notes](docs/releases/v0.1.0-beta.1.md), and [community testing guide](docs/releases/v0.1.0-beta.1-testing.md).
+
+### DVD and MKV — REMUX/DEMUX
+
+The main **REMUX/DEMUX** tab handles DVD, MKV and experimental Blu-ray sources. It accepts:
+
+- DVD folders and `VIDEO_TS`
+- unmounted DVD ISO images
+- physical DVD drives on Windows/Linux (`D:`-style drive sources on Windows and `/dev/sr0`-style devices on Linux)
+- MKV files
+
+For DVD sources, muKsMaTT discovers DVD titles, automatically selects the longest readable title, and lets you inspect metadata before processing. Video, audio, and subtitle streams are individually selectable. All detected streams are selected by default.
+
+Choose **REMUX** to create an MKV using stream copy. Chapter preservation is optional.
+
+Windows and Linux use FFmpeg's `dvdvideo` input backed by `libdvdread`/`libdvdnav`. Self-contained desktop builds keep libdvdcss private to muKsMaTT and let libdvdread discover it dynamically; no separate CSS remux engine is introduced. Direct GitHub/development Android builds statically link libdvdcss into the JNI bridge and decrypt scrambled VOB sectors before the existing native FFmpeg/libav stream-copy reader consumes them. The Google Play build keeps CSS disabled for now. muKsMaTT does not use its own DVD IFO parser.
+
+### DVD/MKV demux
+
+The **Demux** action in the **REMUX/DEMUX** tab extracts selected streams without re-encoding. It works with DVD folders, DVD ISOs, and MKV sources on all supported platforms, plus physical DVD drives on Windows/Linux.
+
+Depending on the selected streams, muKsMaTT can export:
+
+- MPEG-2 video as `.mpeg2` or video-only `.VOB`
+- H.264 as `.h264`
+- HEVC/H.265 as `.h265`
+- audio in its codec format, including AC-3 and DTS
+- SRT and ASS text subtitles
+- PGS subtitles as `.sup`
+- DVD/VobSub subtitles as paired `.idx` + `.sub`
+- chapters as `Chapters.txt` in simple OGM chapter format
+
+The VOB option creates a video-only MPEG program stream; it does not recreate DVD menus or DVD-Video structure. Unsupported selected codecs are reported rather than transcoded.
+
+Each demux operation creates a new output folder. DVD folders and ISOs are read directly from the selected title rather than being remuxed to a temporary MKV first. DVD inputs use the `100M / 100M / +genpts` input policy (`-analyzeduration 100M -probesize 100M -fflags +genpts` on desktop, with the native libav equivalent on Android/ChromeOS). MKV demux keeps its container-timestamp path instead of inheriting the DVD-specific 100M overrides.
+
+Android/ChromeOS temporarily holds exported files while saving them through the Storage Access Framework; MKV inputs also require an app-private input copy. Direct DVD demux keeps stream selection, chapters, subtitle metadata, cancellation, extraction progress, and the DVD clock-reset/discontinuity handling used by the native reader.
+
+### ADVANCED (general media and DVD)
+
+The **ADVANCED** tab combines selected streams from multiple sources into one MKV without transcoding.
+
+Inputs include normal containers such as MKV, MP4 and AVI, DVD ISOs, **physical DVD drives on Windows/Linux**, and supported elementary streams such as H.264, MPEG-2/VOB, AAC, AC-3, MP3, DTS, SRT, WebVTT and SUP.
+
+- **MOVIE FILES** exposes discovered video, audio, subtitle, attachment/data streams and embedded chapters.
+- **DVD DRIVE** adds the longest readable title from a physical desktop DVD drive.
+- **AUDIO / MKV / RAW** exposes audio streams.
+- **SUBTITLE / MKV / RAW** exposes subtitle streams.
+- **CHOOSE CHAPTER FILE FROM MKV or RAW** accepts chapters from MKV or valid `FFMETADATA1`.
+
+Streams are explicitly selectable. Embedded chapter titles are preserved, and a dedicated chapter source overrides selected embedded chapters.
+
+The **ADVANCED** tab also has a **DEMUX** action. Tick or untick the rows you want, then demux only the selected video, audio, and subtitle streams; a checked embedded chapter row exports `Chapters.txt`. Multiple inputs can be demuxed in one operation, with source-prefixed output names to avoid collisions. MPEG-2 video can be exported either as elementary `.mpeg2` or as video-only `.VOB`, matching the main Demux workflow.
+
+DVD ISO and physical-drive input use the longest readable DVD title and keep that title through stream selection and muxing. Windows/Linux Advanced Merger DEMUX reads DVD selections directly through `dvdvideo`. Android/ChromeOS maps the selected staged merger rows back to the original DVD stream indexes and performs DEMUX directly from the original DVD source rather than from the temporary MKV used for the MUX workflow. Android/ChromeOS stages Storage Access Framework documents as needed; paired VobSub input requires both the matching `.idx` and `.sub` files.
+
+See [`docs/ADVANCED_MERGER.md`](docs/ADVANCED_MERGER.md) for details.
+
+### BATCH
+
+**BATCH REMUX** scans a collection and losslessly remuxes discovered DVD movies to MKV. It supports `Movie/VIDEO_TS` folders and unmounted `.iso` files, automatically selects the longest readable title, preserves streams and chapters, and continues to later items when one item fails.
+
+Example collection:
 
 ```text
-c15c5861a6f84e8ec8a71649e569fd25304a5f73eab161ded42880c8c5b94ba9
+Movies/
+├── Alien.iso
+├── Movie One/
+│   └── VIDEO_TS/
+│       ├── VIDEO_TS.IFO
+│       └── ...
+└── Movie Two/
+    └── VIDEO_TS/
+        ├── VIDEO_TS.IFO
+        └── ...
 ```
+
+Without an explicit output root, an ISO such as `Alien.iso` produces `Alien.mkv` beside the ISO, while `Movie One/VIDEO_TS` produces `Movie One/Movie One.mkv`. An explicit output root collects completed MKVs in that destination. Existing MKVs are not overwritten.
+
+Windows and Linux also expose batch processing through the packaged CLI. Android/ChromeOS provides BATCH through its Storage Access Framework-based app implementation.
+
+### CLI
+
+Windows and Linux share one CLI. The program name is `muksmatt-cli`. DVD demux is only `demux` (the REMUX/DEMUX output layout). The ADVANCED tab can still demux a checked selection in the GUI; that is not a second command.
+
+```text
+scan
+metadata
+remux
+demux
+bluray ...
+--batch
+```
+
+Single-disc remuxing supports options including `--title`, `--streams 0,2`, `--no-chapters`, and `--output`. The source can be a DVD folder, ISO image, or physical DVD device such as `D:` on Windows or `/dev/sr0` on Linux. Physical drives require an explicit `--output` because there is no writable folder beside the disc. Windows Setup/Portable packages include `muksmatt-cli.exe`; Linux packages include `muksmatt-cli`, and the Linux Standalone accepts CLI commands directly or after `--cli`.
+
+Example:
 
 ```bash
-echo 'c15c5861a6f84e8ec8a71649e569fd25304a5f73eab161ded42880c8c5b94ba9  muKsMaTT-0.0.3-Linux-amd64Standalone' | sha256sum -c -
-chmod +x ./muKsMaTT-0.0.3-Linux-amd64Standalone
-
-# Start the graphical application
-./muKsMaTT-0.0.3-Linux-amd64Standalone
-
-# Or run the CLI directly, without opening the GUI
-./muKsMaTT-0.0.3-Linux-amd64Standalone --help
+muksmatt-cli remux --title 1 --streams 0,2 /path/to/DVD-or.iso
+muksmatt-cli remux --output /path/to/output D:
+muksmatt-cli remux --output /path/to/output /dev/sr0
+muksmatt-cli --batch --log=/path/to/muksmatt-batch.log /path/to/Movies /path/to/output
 ```
 
-The standalone bundles media-processing tools, but the GUI still needs compatible Linux graphics and runtime libraries.
+Android/ChromeOS also includes an in-app CLI with `scan`, `metadata`, `remux`, and `--batch` using Storage Access Framework content URIs. Android remux supports explicit `--streams` selection and `--no-chapters`.
 
-## The graphical interface
+**BATCH remains DVD-oriented.** On Windows and Linux, the CLI supports DVD and Blu-ray operations; Blu-ray video, audio and PGS tracks can be extracted directly without constructing an intermediate MKV. For mixed-source MUX with editable imported-track metadata, use ADVANCED.
 
-| Tab | Purpose |
-| --- | --- |
-| **REMUX/DEMUX** | Scan a source, inspect titles and tracks, then remux or extract streams. |
-| **ADVANCED** | Select streams individually, demux DVD tracks, or mux compatible tracks from different sources. |
-| **BATCH** | Process multiple DVD movies without repeating the operation manually. |
-| **CLI** | Run and adapt built-in examples for DVD and Blu-ray commands. |
+## Track selection and metadata
 
-The CLI tab is **optional**. The standalone accepts CLI commands directly: `./muKsMaTT-0.0.3-Linux-amd64Standalone COMMAND ...`.
+Use **SCAN/SELECT STREAMS** to scan a new source (automatically selecting the longest DVD title) and choose exactly which video, audio, and subtitle streams to process. After changing the title selection, use the same button to refresh the stream selection for that title.
 
+For example:
 
+```text
+Video
+☑ #0  MPEG-2 Video   720×576
 
-Replace "muksmatt" with "./muKsMaTT-0.0.3-Linux-amd64Standalone" if using the standalone **All commands below use the terminal directly; no GUI or `--cli` prefix is necessary.**
+Audio
+☑ #1  AC-3 5.1      English
+☐ #2  AC-3 2.0      Commentary
 
-### DVD — scan, remux, demux
+Subtitles
+☑ #3  DVD Subtitle  English
+☐ #4  DVD Subtitle  Norwegian
+```
+
+All tracks start selected. At least one media stream must remain selected for remuxing or demuxing. Chapter preservation/extraction is controlled separately.
+
+Changing the source or DVD title clears the previous selection so stream indexes cannot accidentally carry over to another title. MKV metadata in the **REMUX/DEMUX** tab is displayed using MediaInfo.
+
+## Platform support and compatibility
+
+| Feature | Windows | Linux | Android / ChromeOS |
+| --- | --- | --- | --- |
+| DVD `VIDEO_TS` folders and DVD ISO remux/demux | Yes | Yes | Yes, via SAF |
+| Physical DVD drive input | Supported desktop path | Supported desktop path | USB optical drive **not validated** |
+| MKV demux / general-media Advanced Merger | Yes | Yes | Yes |
+| Blu-ray BDMV / ISO remux | **Experimental desktop CLI** | **Experimental desktop CLI** | **Experimental native SAF path**; GUI integration not established |
+| Blu-ray playlist selection / chapters / LPCM→FLAC | Experimental CLI | Experimental CLI | Experimental native path; verify on real devices |
+| Physical Blu-ray drives | Implementation exists, **hardware unverified** | Implementation exists, **hardware unverified** | **Unverified** |
+| AACS / BD+ protected Blu-ray decryption | **Not validated** | **Not validated** | **Not validated** |
+
+A green build or emulator test does not establish compatibility with real, encrypted, or commercially authored Blu-rays. Please check the [beta testing guide](docs/releases/v0.1.0-beta.1-testing.md) before reporting success or failure.
+
+### Windows
+
+- Windows x64
+- All-in-One single-file GUI
+- normal Setup package
+- Portable ZIP
+- packaged `muksmatt-cli.exe` in Setup/Portable
+- bundled FFmpeg, FFprobe and MediaInfo
+- current binaries are not Authenticode-signed
+
+### Linux
+
+- amd64 / x86_64
+- one-file Standalone executable
+- self-contained `.deb` and tarball packages
+- GUI and packaged CLI
+- published binaries currently require **glibc 2.38 or newer**
+- Standalone includes private graphics/runtime dependencies while still relying on the host glibc, display session and GPU driver environment
+
+### Android / ChromeOS
+
+- Android 8.0 / API 26 or newer
+- arm64-v8a and x86_64 native runtimes
+- one persistently signed universal APK for Android phones/tablets and Chromebooks with Android app support
+- native stream-copy DVD remux, direct DVD/MKV demux, Advanced Merger MUX/DEMUX, BATCH and in-app CLI paths
+- Storage Access Framework input/output
+- DVD folder and read-only UDF ISO support
+- CI coverage includes API 26, API 35 and API 35 with 16 KB pages
+
+Android/ChromeOS remains **experimental** while physical-device, Chromebook, Blu-ray hardware and Play Store validation remain separate gates. The GitHub beta APK is signed with muKsMaTT's **own persistent app-signing identity** and uses application ID `io.github.maas3n.muksmatt`; it is a separate app from MattRip and MattMux, not an in-place upgrade for their APKs. Google Play purchases and public Play distribution are not enabled.
+
+See [`android/README.md`](android/README.md) for Android-specific implementation details and limitations.
+
+## Important limitations
+
+- CSS support does not add Android USB optical-drive transport; Android CSS-capable builds currently apply to supported DVD folder/ISO inputs through the existing SAF/UDF path.
+- Interleaved multi-angle DVD titles are unsupported on the current Android path.
+- Still/shuffle/multi-PGC DVD semantics are not fully supported on Android.
+- Android ISO input requires a seekable storage provider.
+- Android operations that stage media require sufficient temporary free space.
+- Output capabilities can depend on the selected Android document provider.
+- Remuxing and demuxing are stream-copy operations; unsupported formats are not silently transcoded.
+
+## Install and get started
+
+Use the [verified direct beta downloads](#download-v010-beta1-public-beta) above. These are public **prerelease** packages; always keep the original source media and verify the [release SHA-256 checksums](https://github.com/maas3n/muksmatt/releases/download/v0.1.0-beta.1/SHA256SUMS.txt).
+
+- **Windows x64:** Download and run the All-in-One `.exe`, or choose Setup / Portable from the release page. The Windows executables are **not Authenticode-signed**, so Windows may display a publisher warning. Check the checksum and source before choosing to run an unsigned beta. The desktop CLI is included with Setup/Portable.
+- **Linux x86-64:** The Standalone requires **glibc 2.38+** and a usable graphical session to launch the GUI. For example:
+
+  ```bash
+  chmod +x muKsMaTT-0.1.0-beta.1-Linux-amd64Standalone
+  ./muKsMaTT-0.1.0-beta.1-Linux-amd64Standalone
+  ```
+
+  The release also provides a `.deb` and Linux tarball.
+- **Android / ChromeOS:** Install the signed APK using your device's supported sideloading method. Android 8.0/API 26+ is required; Chromebooks must support Android applications. This is not a Google Play download. Grant access to your chosen files/folders through Android's document picker (SAF); seekable storage providers and sufficient temporary space may be needed.
+
+**First DVD/MKV remux:** In **REMUX/DEMUX**, select a DVD `VIDEO_TS` folder, DVD ISO or MKV, choose **SCAN/SELECT STREAMS**, review the title/tracks and chapter setting, select a writable output destination, then choose **REMUX**. Use **DEMUX** to extract selected streams. **ADVANCED** combines selected streams from multiple sources, and **BATCH REMUX** processes a DVD collection.
+
+**First Blu-ray test:** Use the [desktop CLI examples above](#blu-ray--experimental-dvd-independent-path) with a legally accessible, preferably unencrypted BDMV/ISO. Compare resulting MKV streams, chapters, and audio/video sync with the source. Android Blu-ray support remains experimental and device/provider dependent; avoid assuming that the DVD GUI controls perform Blu-ray remux.
+
+Consult the [community testing guide](docs/releases/v0.1.0-beta.1-testing.md) before testing. The build-from-source instructions below track `main`.
+
+## Troubleshooting and beta feedback
+
+- **Blu-ray scan or remux fails:** Check whether the selected source is an accessible BDMV disc root, an actual Blu-ray ISO, or a readable optical device. Protected discs may require separately configured, legally available information; **AACS/BD+ has not been validated**. Playlists shorter than three minutes are a known desktop limitation.
+- **Linux application won't launch:** Check `chmod +x`, the host `glibc` version (`ldd --version`), and whether a graphical display session is available.
+- **Android source/output inaccessible:** Re-select it using the system file/folder picker. Some document providers cannot seek or rename output documents; temporary staging also requires free device space.
+- **Unexpected streams, chapters, or lip-sync:** Compare the resulting MKV with the source; note the selected playlist/title, audio/subtitle stream indexes, chapter count, and where playback diverges.
+
+Please [report bugs or successful compatibility tests through GitHub Issues](https://github.com/maas3n/muksmatt/issues/new). Include the beta version, OS/architecture, package, source type (DVD/BDMV/ISO/optical drive), selected streams, expected vs actual result, steps to reproduce and sanitized log messages. The [copy-ready community test report](docs/releases/v0.1.0-beta.1-testing.md) lists further details. **Do not upload copyrighted disc content, decryption keys, secrets, private paths or personal identifiers.**
+
+## Build from source
+
+Development builds use `main`; published binaries use the immutable version tag.
+
+### Windows
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\src\build.ps1
+```
+
+### Linux
 
 ```bash
-# Discover DVD titles (the longest is marked)
-muksmatt scan '/path/to/DVD.iso/DVDdrive/or/folder'
-
-# Inspect the streams and chapters in title 1
-muksmatt metadata --title 1 '/path/to/DVD.iso/DVDdrive/or/folder'
-
-# REMUX title 1 into MKV (REMUX/DEMUX workflow)
-muksmatt remux --title 1 --output '/output/folder' '/path/to/DVD.iso/DVDdrive/or/folder'
-
-# DEMUX selected streams directly (REMUX/DEMUX implementation)
-muksmatt demux --title 1 --output '/output/folder' '/path/to/DVD.iso/DVDdrive/or/folder'
-
-# DEMUX directly with the ADVANCED implementation
-muksmatt advanced demux --title 1 --output '/output/folder' '/path/to/DVD.iso/DVDdrive/or/folder'
+bash packaging/linux/build-linux-release.sh 0.0.4
+bash packaging/linux/build-linux-standalone.sh 0.0.4
 ```
 
-To demux specific tracks, export VOB video, or omit chapters:
+### Android / ChromeOS
+
+Build the native runtime first, then run the Android tests/lint/package build:
 
 ```bash
-muksmatt demux --title 1 --streams 0,1,2 --output '/output/folder' '/path/to/DVD.iso/DVDdrive/or/folder'
-muksmatt advanced demux --title 1 --video vob --output '/output/folder' '/path/to/DVD.iso/DVDdrive/or/folder'
-muksmatt demux --title 1 --no-chapters --output '/output/folder' '/path/to/DVD.iso/DVDdrive/or/folder'
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+bash android/native/build-ffmpeg-android.sh
+gradle -p android :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-Both DVD DEMUX modes use the existing extraction paths without generating an intermediate MKV. DVD REMUX, by contrast, intentionally produces an MKV.
+GitHub Actions uses the same native build step before Gradle. See [`android/native/README.md`](android/native/README.md) for the full native build process.
 
-### Blu-ray — scan, remux, demux
+## Development and release model
 
-```bash
-# Discover Blu-ray playlists; pick the correct playlist ID
-muksmatt bluray scan '/path/to/BDMV/ISO/OR/DRIVE'
+`main` is the only long-lived source branch. Windows, Linux, and Android/ChromeOS changes are integrated into the same trunk and tested together.
 
-# Inspect video/audio/subtitle streams in playlist 00800
-muksmatt bluray tracks --playlist 00800 '/path/to/BDMV/ISO/OR/DRIVE'
+New public versions use one shared tag:
 
-# REMUX playlist 00800 to MKV, preserving compatible streams
-muksmatt bluray remux --playlist 00800 --output '/output/folder/movie.mkv' '/path/to/BDMV/ISO/OR/DRIVE'
+- stable: `vMAJOR.MINOR.PATCH`
+- preview: `vMAJOR.MINOR.PATCH-alpha.N`, `-beta.N`, or `-rc.N`
 
-# REMUX to M2TS instead (no chapters; compatible video/audio/PGS)
-muksmatt bluray remux --playlist 00800 --output '/output/folder/movie.m2ts' '/path/to/BDMV/ISO/OR/DRIVE'
+A release is built from one source commit and publishes the applicable Windows, Linux and Android/ChromeOS packages together. Published tags and release assets are treated as immutable; fixes are shipped as a new version.
 
-# DEMUX into elementary video, audio and subtitle tracks
-muksmatt bluray demux --playlist 00800 --output '/output/folder' '/path/to/BDMV/ISO/OR/DRIVE'
+See [`RELEASING.md`](RELEASING.md) for the full release policy.
 
-# Also available: video-only M2TS, or BOTH native video + M2TS
-muksmatt bluray demux --playlist 00800 --video m2ts --output '/output/folder' '/path/to/BDMV/ISO/OR/DRIVE'
-muksmatt bluray demux --playlist 00800 --video both --output '/output/folder' '/path/to/BDMV/ISO/OR/DRIVE'
-```
+## Recent development
 
-Some Blu-ray discs contain misleading or looping playlists, so **scan and specify `--playlist`** rather than assuming the longest is the correct movie. Protected Blu-rays require correctly configured AACS/BD+ support.
+The current feature set grew substantially after the early 1.4.x releases. Notable additions and fixes include cross-platform Advanced Merger expansion, Advanced Merger selected-stream DEMUX with MPEG-2/VOB choice, one-click BATCH, shared Windows/Linux DVD CLI commands, Android BATCH and in-app CLI support, DVD ISO handling, native Android libdvdnav title selection, MKV input in the REMUX/DEMUX tab, direct DVD demux without a temporary MKV, DVD clock-reset/progress handling, DVD subtitle extraction, and stronger Windows/Linux/Android parity coverage.
 
-### Batch and utilities
+muKsMaTT was forked from [MattRip beta-build-6-1](https://github.com/maas3n/MattRip/releases/tag/beta-build-6-1), which originated from MattMux. **muKsMaTT has its own versioned releases, build outputs and Android application/signing identity.** Earlier MattRip/MattMux releases are historical provenance, not muKsMaTT downloadable packages; see [MattMux Releases](https://github.com/maas3n/MattMux/releases) for earlier history.
 
-```bash
-# Batch-remux supported DVD movies in a collection
-muksmatt --batch '/path/to/DVD-collection' '/output/folder'
+## Third-party runtime tools
 
-# Same batch operation with an appended activity log
-muksmatt --batch --log '/output/folder/batch.log' '/path/to/DVD-collection' '/output/folder'
+Desktop builds use FFmpeg/FFprobe and MediaInfo CLI. Android/ChromeOS uses native FFmpeg/libav plus DVD/UDF libraries and MediaInfo where required by the feature path.
 
-# Version, command help, resolved tools and diagnostics
-muksmatt --version
-muksmatt --help
-muksmatt tools
-muksmatt doctor
+Exact pinned versions, hashes, source revisions, licensing notes, and provenance are documented in [`THIRD_PARTY.md`](THIRD_PARTY.md).
 
-# Test extraction/availability of the standalone's bundled runtime
-muksmatt --standalone-self-test
-```
+## License
 
-## Full CLI reference — commands, flags and defaults
-
-The tables below document **all supported application-level flags** in v0.0.3, organized by command. Use `--help` for the overall CLI overview or `COMMAND --help` for individual flag help. `SOURCE` is a required positional argument except where a command's syntax says otherwise.
-
-### Commands at a glance
-
-| Area | Commands | What they do |
-| --- | --- | --- |
-| DVD | `scan`, `metadata`, `remux` | Find titles, inspect tracks, remux into MKV. |
-| DVD DEMUX | `demux`, `advanced demux` | Two direct-extraction workflows with different output organization. |
-| Blu-ray | `bluray scan`, `bluray tracks` | Discover playlists and inspect streams. |
-| Blu-ray aliases | `bluray metadata`, `bluray info` | Same operation as `bluray tracks`. |
-| Blu-ray processing | `bluray remux`, `bluray demux` | MKV/M2TS remuxing or separate stream extraction. |
-| Batch | `--batch` | DVD collection-to-MKV processing. |
-| Diagnostics | `tools`, `doctor`, `--help`, `--version`, `--standalone-self-test` | Help, versions, media tools, self-test. |
-
-<details>
-<summary><strong>DVD command syntax and every DVD flag</strong></summary>
-
-| Command | Syntax |
-| --- | --- |
-| Scan | `scan SOURCE` |
-| Metadata | `metadata [--title N] SOURCE` |
-| REMUX | `remux [--title N] [--output DIR] [--streams 0,1,2] [--no-chapters] SOURCE` |
-| DEMUX (main) | `demux [--title N] [--output DIR] [--streams 0,1,2] [--video mpeg2\|vob] [--no-chapters] SOURCE` |
-| DEMUX (ADVANCED) | `advanced demux [--title N] [--output DIR] [--streams 0,1,2] [--video mpeg2\|vob] [--no-chapters] SOURCE` |
-
-| Option | Applies to | Default / behavior |
-| --- | --- | --- |
-| `--title N` | `metadata`, `remux`, `demux`, `advanced demux` | `0` or omitted: automatically select longest DVD title. Positive number: explicit title. |
-| `--output DIR` | `remux`, both DEMUX commands | If omitted, output goes beside the ISO/`VIDEO_TS` source (for folder sources, see CLI path resolution). **Required for physical DVD drives.** DEMUX creates the destination directory if needed, provided the location is writable. |
-| `--streams 0,1,2` | `remux`, both DEMUX commands | Omitted: all applicable streams. Values are **absolute, nonnegative indexes** as reported by DVD metadata. |
-| `--video mpeg2` | Both DEMUX commands only | Default: export elementary MPEG-2 video. |
-| `--video vob` | Both DEMUX commands only | Export video in `.VOB` format. |
-| `--no-chapters` | `remux`, both DEMUX commands | Omitted: preserve/export available chapter information. Flag set: skip chapters. |
-| `--help` | Individual subcommand | Show the command's flag help where supported. |
-
-`scan` accepts no operation-specific flags. `metadata` accepts `--title` only. **Do not use `--video` with DVD `remux`** — it is a DEMUX-only option.
-
-**DVD sources:** supported DVD ISO, DVD directory / `VIDEO_TS`, or accessible physical optical drive such as `/dev/sr0`. If reading a physical drive, always supply `--output DIR`.
-
-</details>
-
-<details>
-<summary><strong>Blu-ray command syntax and every Blu-ray flag</strong></summary>
-
-| Command | Syntax |
-| --- | --- |
-| Scan | `bluray scan BLURAY_SOURCE` |
-| Tracks | `bluray tracks --playlist 00800 BLURAY_SOURCE` |
-| Tracks aliases | `bluray metadata --playlist 00800 BLURAY_SOURCE` or `bluray info --playlist 00800 BLURAY_SOURCE` |
-| REMUX to MKV | `bluray remux [--playlist 00800] --output MOVIE.mkv [--streams 0,1] [--no-chapters] BLURAY_SOURCE` |
-| REMUX to M2TS | `bluray remux [--playlist 00800] --output MOVIE.m2ts [--streams 0,1] [--no-chapters] BLURAY_SOURCE` |
-| DEMUX | `bluray demux --playlist 00800 --output DIR [--streams 0,1,9] [--video elementary\|m2ts\|both] [--no-chapters] BLURAY_SOURCE` |
-
-| Option | Applies to | Default / behavior |
-| --- | --- | --- |
-| `--playlist 00800` | `bluray tracks` (and aliases), `bluray remux`, `bluray demux` | **Required** for tracks/DEMUX. Optional for REMUX (omitting selects the longest playlist, which may be a decoy). Preserve leading zeros. |
-| `--output FILE.mkv` | `bluray remux` | **Required** destination file; muxes compatible tracks into an MKV. |
-| `--output FILE.m2ts` | `bluray remux` | **Required** destination file; M2TS contains compatible video/audio/PGS, **no chapters**, and does not support text subtitles in this mode. |
-| `--output DIR` | `bluray demux` | **Required writable destination directory**; muKsMaTT creates it if necessary, then writes separate stream files into a new subfolder. |
-| `--streams 0,1,9` | `bluray remux`, `bluray demux` | Omitted: all applicable streams. Uses absolute track indexes from `bluray tracks`. |
-| `--video elementary` | `bluray demux` only | Default: video as native elementary stream(s), with separately extracted audio/subtitle files. |
-| `--video m2ts` | `bluray demux` only | Video-only M2TS plus separate audio/subtitle files. |
-| `--video both` | `bluray demux` only | Both native elementary video and video-only M2TS, plus separate audio/subtitle files. |
-| `--no-chapters` | `bluray remux`, `bluray demux` | Omit chapter information. M2TS REMUX omits chapters regardless. |
-| `--help` | Individual subcommand | Show the command's flag help where supported. |
-
-`bluray scan` has no operation-specific flags. `bluray tracks`, `bluray metadata`, and `bluray info` accept only `--playlist`. **`--video` applies to Blu-ray DEMUX, not REMUX** — the REMUX output extension determines MKV versus M2TS.
-
-**Blu-ray sources:** `BDMV` directory, supported Blu-ray ISO, or accessible disc drive. AACS/BD+ protected sources require appropriate key support. Playlist `00800` is an example, not a universal title number.
-
-**Additional examples:**
-
-```bash
-# Tracks command aliases
-muksmatt bluray metadata --playlist 00800 '/path/to/BDMV/ISO/OR/DRIVE'
-muksmatt bluray info --playlist 00800 '/path/to/BDMV/ISO/OR/DRIVE'
-
-# REMUX a subset of streams to MKV without chapters
-muksmatt bluray remux --playlist 00800 --streams 0,1 --no-chapters \
-  --output '/output/folder/movie.mkv' '/path/to/BDMV/ISO/OR/DRIVE'
-
-# DEMUX specific tracks as elementary streams, without chapters
-muksmatt bluray demux --playlist 00800 --streams 0,1,9 --video elementary \
-  --no-chapters --output '/output/folder' '/path/to/BDMV/ISO/OR/DRIVE'
-```
-
-</details>
-
-<details>
-<summary><strong>Batch, utility commands and global options</strong></summary>
-
-| Command / option | Syntax | Behavior |
-| --- | --- | --- |
-| Batch | `--batch [--log FILE] MOVIES_ROOT [OUTPUT_ROOT]` | Find eligible DVD movie folders and ISO files in the chosen root (including ISOs one folder down), then remux longest titles to MKV. |
-| `--log FILE` | With `--batch` only | Optional; creates parent log folders if needed, and **appends** to the log file. |
-| `MOVIES_ROOT` | With `--batch` | Required input root containing DVD movie folders / ISO files. |
-| `OUTPUT_ROOT` | With `--batch` | Optional; if omitted, write each resulting MKV beside its source. |
-| Help | `--help` | Print supported commands and usage. |
-| Version | `--version` | Print CLI version. |
-| Tools | `tools` | Show resolved FFmpeg and FFprobe paths. |
-| Doctor | `doctor` | Same tool-resolution diagnostic as `tools`. |
-| Standalone self-test | `--standalone-self-test` | Check the self-extracting standalone runtime. |
-| Compatibility mode | `--cli COMMAND ...` | Also works on the standalone, but **is not required** for normal terminal commands. |
-
-Batch mode looks for `VIDEO_TS` movie folders directly inside `MOVIES_ROOT`, plus ISO files in the root or one folder below. It is **not an unrestricted recursive directory scan**. It chooses the longest title for each discovered movie and remuxes its streams to MKV. The CLI uses compatible FFmpeg/FFprobe executables from `PATH` when possible, with a fallback for DVD-Video support.
-
-For individual flag help, for example:
-
-```bash
-muksmatt demux --help
-muksmatt advanced demux --help
-muksmatt bluray remux --help
-muksmatt bluray demux --help
-muksmatt --help
-```
-
-</details>
-
-## Changes in v0.0.3
-
-- Added direct-terminal **DVD `demux`** and **`advanced demux`** commands, using their existing REMUX/DEMUX and ADVANCED engines.
-- Added matching DVD DEMUX examples to the in-app CLI tab.
-- Preserved existing DVD REMUX, Blu-ray commands, batch processing, and standalone terminal support.
-- Retained the v0.0.2 fix limiting **DVD MUX to MKV**, rather than M2TS, in the ADVANCED tab.
-- Preserved existing FFmpeg/media-processing engine code and bundled media libraries.
-
-The v0.0.3 release is a **pre-release**. Refer to [release notes](https://github.com/maas3n/muKs/releases/tag/v0.0.3) for the published asset list and changes.
-
-## Support muKsMaTT
-
-If muKsMaTT is useful to you and you'd like to support its development, Bitcoin donations are appreciated but entirely optional.
-
-<img src="https://upload.wikimedia.org/wikipedia/commons/4/46/Bitcoin.svg" width="14" height="14"> **BTC:** `bc1q79hj2zukfmm75278a7wssjmexanuhvs5nequel`
-
-
-## Checksums, license and project links
-
-- [v0.0.3 release and downloads](https://github.com/maas3n/muKs/releases/tag/v0.0.3)
-- [SHA256SUMS.txt](https://github.com/maas3n/muKs/releases/download/v0.0.3/SHA256SUMS.txt) — verify packages before installing or running.
-- [Repository](https://github.com/maas3n/muKs)
-- [License](https://github.com/maas3n/muKs/blob/main/LICENSE)
+muKsMaTT is licensed under the [MIT License](LICENSE). Third-party components remain governed by their own licenses.
 
 ---
 
-*Use muKsMaTT with discs and content you are legally permitted to process.*
+## Complete CLI guide (Windows and Linux)
+
+This step-by-step guide covers the **CLI tab inside muKsMaTT** and the standalone command-line executable on **Windows and Linux**. Begin with the basics, then use the advanced examples for precise DVD titles, Blu-ray playlists, selected tracks, lossless MKV/M2TS output, and direct Blu-ray DEMUX. This section documents the desktop CLI in the current development branch; some commands may not exist in older public beta packages. Android/ChromeOS uses a separate SAF-based CLI implementation.
+
+### 1. Getting started: where to enter commands
+
+There are two supported ways to use the desktop CLI:
+
+1. **Inside muKsMaTT:** Open the **CLI** tab, type one command in its command field, and click **Run**. The Blu-ray **Scan**, **Tracks**, **REMUX**, and **DEMUX** buttons insert editable example commands. Replace `SOURCE`, `OUTPUT_DIR`, and other placeholders with real paths before running. **Cancel** requests cancellation of the running task.
+2. **In a terminal:** Use `muksmatt-cli` on Linux or `muksmatt-cli.exe` on Windows. The Linux standalone accepts the same subcommands (`scan`, `demux`, `remux`, `bluray`, `--batch`, `--help`) and still accepts `--cli`.
+
+**Important:** The in-app command field is **not a shell**. Enter **one CLI command at a time**. Do not add terminal-only syntax such as `|`, `>`, `&&`, shell variable expansion, or `cd`. Those belong in a regular terminal. Always quote file and directory names containing spaces.
+
+**Linux terminal examples** (replace executable filename with your actual downloaded file):
+
+```bash
+# Packaged command-line executable:
+muksmatt-cli --help
+muksmatt-cli --version
+
+# Or run the CLI embedded in a Linux standalone GUI executable:
+./muKsMaTT-Linux-amd64Standalone --cli --help
+```
+
+**Windows PowerShell examples:**
+
+```powershell
+# From a folder containing the packaged CLI binary:
+.\muksmatt-cli.exe --help
+.\muksmatt-cli.exe --version
+
+# Or specify its full executable path:
+& "C:\Apps\muKsMaTT\muksmatt-cli.exe" --help
+```
+
+When using the **CLI tab**, you can enter `muksmatt-cli --help` on either desktop platform; the app runs the command internally. Unlike a terminal, the CLI tab normally displays the collected command output after the process finishes.
+
+### 2. Basic commands and what they do
+
+| Command | Purpose |
+| --- | --- |
+| `muksmatt-cli --help` | Show all desktop CLI commands and options. |
+| `muksmatt-cli --version` | Show the installed CLI version. |
+| `muksmatt-cli tools` | Show the FFmpeg/FFprobe tools muKsMaTT can use (alias: `doctor`). |
+| `muksmatt-cli scan SOURCE` | Find DVD titles and report their durations. |
+| `muksmatt-cli metadata SOURCE` | Inspect metadata for a selected/longest DVD title. |
+| `muksmatt-cli remux SOURCE` | Remux a DVD to MKV without re-encoding compatible streams. |
+| `muksmatt-cli demux SOURCE` | Demux a DVD title directly. One output layout. There is no `advanced demux` command. |
+| `muksmatt-cli bluray scan SOURCE` | List Blu-ray MPLS playlists, durations, and chapters. |
+| `muksmatt-cli bluray tracks --playlist ID SOURCE` | Inspect the actual video/audio/subtitle streams in one Blu-ray playlist. |
+| `muksmatt-cli bluray remux ...` | Make a Blu-ray MKV or combined M2TS. |
+| `muksmatt-cli bluray demux ...` | Extract Blu-ray streams directly into separate files. |
+| `muksmatt-cli --batch ...` | Remux a collection of DVD folders/ISOs; this is **not** Blu-ray batch processing. |
+
+`SOURCE` is a placeholder, not a literal filename. DVD sources can be DVD folder structures (including `VIDEO_TS`), supported DVD ISO files, or accessible physical drives. Blu-ray sources can be BDMV disc-root folders, supported Blu-ray ISOs, or accessible devices with configured libbluray support. A filename ending in `.iso` does **not** by itself tell muKsMaTT whether the disc is DVD or Blu-ray: use `bluray` commands for Blu-ray input.
+
+#### Example A: scan a DVD
+
+```bash
+muksmatt-cli scan "/media/movies/MyDVD"
+```
+
+The result lists DVD **title numbers** and their durations. The `longest` marker identifies the default title. On discs with alternate cuts or unusual structures, inspect the titles and choose the correct one with `--title` rather than assuming the longest is always right.
+
+#### Example B: inspect DVD metadata
+
+```bash
+muksmatt-cli metadata --title 1 "/media/movies/MyDVD"
+```
+
+This inspects **DVD title 1**. Omit `--title 1` to inspect the longest available title. The output helps you identify tracks and stream indexes before making a selective remux.
+
+#### Example C: remux a DVD to MKV
+
+```bash
+muksmatt-cli remux --title 1 --output "/media/output" "/media/movies/MyDVD"
+```
+
+This remuxes the selected DVD title into an MKV in the **output directory**, preserving its compatible video/audio/subtitle tracks without a lossy re-encode. DVD `remux --output` takes a **directory**, not an output filename. When `--output` is omitted for a DVD folder or ISO, muKsMaTT chooses the default destination beside the source. For a physical DVD drive, specify `--output` explicitly.
+
+### 3. Basic Blu-ray workflow: scan, inspect, remux
+
+For a Blu-ray folder, select the **disc root** that contains `BDMV` (for example, `/media/blurays/MyMovie`), not an arbitrary `.m2ts` file inside `BDMV/STREAM`.
+
+#### Step 1: list available Blu-ray playlists
+
+```bash
+muksmatt-cli bluray scan "/media/blurays/MyMovie"
+```
+
+Each entry contains a five-digit **playlist ID**, runtime and chapter count. A `longest` marker may appear, but commercial Blu-rays can include deliberately looping playlists much longer than the real film. **Use the actual intended playlist ID** for further steps. The example `00800` below is illustrative; it is not the correct ID for every disc.
+
+#### Step 2: inspect the selected playlist's tracks
+
+```bash
+muksmatt-cli bluray tracks --playlist 00800 "/media/blurays/MyMovie"
+```
+
+This displays each stream's **absolute input index**, type, PID, codec, language (when available), and title. For example, a disc might list video index `0`, English DTS-HD MA audio index `1`, and Norwegian PGS subtitles index `9`. The stream **index** is the number used with `--streams`; the hex PID such as `0x1100` is *not* a stream index.
+
+Language detection uses Blu-ray navigation metadata when available. Do not infer an unspecified language from a stream's position.
+
+#### Step 3: remux the selected Blu-ray to MKV
+
+```bash
+muksmatt-cli bluray remux --playlist 00800 --output "/media/output/movie.mkv" "/media/blurays/MyMovie"
+```
+
+This creates **one MKV** with the playlist's compatible video, audio and subtitle streams and its available chapter markers. Blu-ray `remux --output` takes a **full destination filename** ending in `.mkv` or `.m2ts`, unlike the DVD remux command. The existing output file is not overwritten. For MKV, Blu-ray LPCM audio is converted to **lossless FLAC** when needed; other compatible streams are copied.
+
+### 4. Advanced commands: precise stream and chapter selection
+
+#### Choose DVD title and individual tracks
+
+```bash
+# Choose title 2 and only input streams 0, 1, and 3:
+muksmatt-cli remux --title 2 --streams 0,1,3 --output "/media/output" "/media/movies/MyDVD"
+
+# Same title and tracks, without DVD chapters:
+muksmatt-cli remux --title 2 --streams 0,1,3 --no-chapters --output "/media/output" "/media/movies/MyDVD"
+```
+
+`--streams` takes **comma-separated absolute stream indexes**, with no spaces required. Look them up for the selected title before using them; the indexes will differ between discs. `--no-chapters` omits chapter markers from the final MKV. Without `--streams`, normal remux behavior selects all supported media streams.
+
+#### Choose only certain Blu-ray streams
+
+```bash
+# Video 0, audio 1, and subtitle 9 (example indexes):
+muksmatt-cli bluray remux --playlist 00800 --streams 0,1,9 --output "/media/output/selected.mkv" "/media/blurays/MyMovie"
+
+# Make the same selection without chapters:
+muksmatt-cli bluray remux --playlist 00800 --streams 0,1,9 --no-chapters --output "/media/output/no-chapters.mkv" "/media/blurays/MyMovie"
+```
+
+The result is a smaller stream selection, not a lower-quality transcode. The source playlist is still read through libbluray rather than treating the first physical M2TS clip as the entire movie.
+
+#### Remux Blu-ray video, audio and PGS subtitles together into M2TS
+
+```bash
+# All compatible streams in ONE Blu-ray-style M2TS file:
+muksmatt-cli bluray remux --playlist 00800 --output "/media/output/movie.m2ts" "/media/blurays/MyMovie"
+
+# Or choose only particular video/audio/PGS streams:
+muksmatt-cli bluray remux --playlist 00800 --streams 0,1,9 --output "/media/output/selected.m2ts" "/media/blurays/MyMovie"
+```
+
+**M2TS remux is not DEMUX.** It writes one transport-stream file holding the selected compatible video, audio and PGS subtitle tracks. **Chapters are always excluded**, because this M2TS output does not carry MKV-style chapter metadata. Unsupported formats such as an imported SRT text subtitle are rejected rather than silently lost; use **MKV** for mixed text-subtitle workflows.
+
+Some MediaInfo tools display language tags for M2TS audio but not for PGS subtitles. Even original Blu-ray `BDMV/STREAM/*.m2ts` files commonly omit subtitle language labels: those languages may instead live in the Blu-ray `.mpls`/`.clpi` navigation metadata. Missing PGS language labels alone do not establish missing subtitles.
+
+### 5. Advanced Blu-ray DEMUX: direct elementary-stream extraction
+
+Use `bluray demux` when you want **separate files**, not one MKV or combined M2TS. This command maps selected streams directly from the libbluray playlist to output files **without making an intermediate MKV**.
+
+**Important output rule:** `bluray demux --output` must identify an **existing writable directory**. The CLI creates a new playlist-specific subdirectory there; it does not write directly to a requested movie filename.
+
+#### Demux every media stream and chapters
+
+```bash
+muksmatt-cli bluray demux --playlist 00800 --output "/media/output" "/media/blurays/MyMovie"
+```
+
+The created subfolder can contain codec-native elementary files such as `track-00.h264`, `track-01.dts`, `track-09.sup`, and `Chapters.txt`. Depending on the original video codec, video might instead use `.h265` or `.mpeg2`; Blu-ray LPCM becomes lossless `.flac` for elementary extraction. Subtitle `.sup` files are PGS; `Chapters.txt` uses the OGM-style chapter text format and is not a video or subtitle stream.
+
+#### Demux just selected audio and subtitles
+
+```bash
+# Extract example English audio (1) and Norwegian PGS (9), plus chapters:
+muksmatt-cli bluray demux --playlist 00800 --streams 1,9 --output "/media/output" "/media/blurays/MyMovie"
+
+# Same tracks without a chapter text file:
+muksmatt-cli bluray demux --playlist 00800 --streams 1,9 --no-chapters --output "/media/output" "/media/blurays/MyMovie"
+```
+
+This is useful for testing or repurposing tracks without extracting a large video stream.
+
+#### Export video as elementary H.264/HEVC, video-only M2TS, or both
+
+```bash
+# Codec-native elementary video (the default):
+muksmatt-cli bluray demux --playlist 00800 --streams 0 --video elementary --output "/media/output" "/media/blurays/MyMovie"
+
+# VIDEO-ONLY M2TS transport stream:
+muksmatt-cli bluray demux --playlist 00800 --streams 0 --video m2ts --output "/media/output" "/media/blurays/MyMovie"
+
+# BOTH outputs; can require approximately twice the video storage:
+muksmatt-cli bluray demux --playlist 00800 --streams 0 --video both --output "/media/output" "/media/blurays/MyMovie"
+```
+
+`--video` changes **only the video export**. Even if audio and subtitles are also selected, `bluray demux --video m2ts` makes a **video-only M2TS**, with selected audio and subtitles written to **separate** files. To put video, audio and PGS subtitles **together** inside one M2TS, use `bluray remux --output movie.m2ts` instead.
+
+### 6. Advanced DVD batch processing
+
+BATCH applies to **DVD** collections (DVD ISO files and folders containing `VIDEO_TS`); it does not automatically batch Blu-ray MPLS titles.
+
+```bash
+# Scan a collection and write output beside each DVD source:
+muksmatt-cli --batch "/media/DVD-collection"
+
+# Put the completed MKVs under a chosen output root:
+muksmatt-cli --batch "/media/DVD-collection" "/media/output"
+
+# Save a persistent activity log as well:
+muksmatt-cli --batch --log "/media/output/batch.log" "/media/DVD-collection" "/media/output"
+```
+
+Batch mode scans DVD titles and selects the longest readable title for each source, then remuxes compatible streams to MKV. It can continue to subsequent items if one fails. Use `--log` to keep activity information. The destination root and log parent directory must be writable; existing completed output files are not silently overwritten.
+
+### 7. Windows examples
+
+These are **terminal/PowerShell** examples; inside the Windows CLI tab, omit `.\` and type `muksmatt-cli` as shown in the earlier examples.
+
+```powershell
+# DVD folder or physical drive:
+.\muksmatt-cli.exe scan "D:\"
+.\muksmatt-cli.exe remux --title 1 --output "E:\Movies" "D:\"
+
+# Blu-ray BDMV folder:
+.\muksmatt-cli.exe bluray scan "D:\"
+.\muksmatt-cli.exe bluray tracks --playlist 00800 "D:\"
+
+# One MKV with chapters or one M2TS without chapters:
+.\muksmatt-cli.exe bluray remux --playlist 00800 --output "E:\Movies\movie.mkv" "D:\"
+.\muksmatt-cli.exe bluray remux --playlist 00800 --output "E:\Movies\movie.m2ts" "D:\"
+
+# Direct stream extraction into an existing folder:
+.\muksmatt-cli.exe bluray demux --playlist 00800 --streams 1,9 --output "E:\Movies" "D:\"
+```
+
+Here, `D:\` represents an **accessible** disc location and `E:\Movies` a writable destination; replace them with your own paths. The DVD and Blu-ray commands are distinct. Real physical drives and copy-protected media depend on OS device access and separate, legally configured AACS/BD+ or DVD decryption support; such access is not guaranteed by an installed binary.
+
+### 8. Verifying your output
+
+FFprobe and MediaInfo are useful for inspecting results after a job finishes. These are **terminal commands**, not built-in muKsMaTT CLI subcommands:
+
+```bash
+# List audio, video, subtitle streams and their metadata:
+ffprobe -v error -show_entries stream=index,codec_type,codec_name:stream_tags=language,title -of json "/media/output/movie.mkv"
+
+# Check MKV chapter counts:
+ffprobe -v error -show_entries chapter=start_time,end_time:chapter_tags=title -of json "/media/output/movie.mkv"
+
+# Inspect a combined M2TS (expect no MKV-style chapters):
+ffprobe -v error -show_streams -show_chapters "/media/output/movie.m2ts"
+
+# Alternative human-readable report, if MediaInfo is installed:
+mediainfo "/media/output/movie.m2ts"
+```
+
+For direct DEMUX, inspect the new playlist-specific subfolder and check that selected files are nonempty. For an MKV, verify the intended audio language, subtitle language, chapter names and playback synchronization. For an M2TS, verify the **actual presence** of audio/PGS tracks rather than assuming missing PGS language labels mean the streams disappeared.
+
+### 9. Common mistakes and troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The selected Blu-ray playlist shows an implausible 15-hour runtime | The longest playlist may be a looping decoy. Use `bluray scan`, then explicitly choose the intended `--playlist`. |
+| `bluray tracks` or `bluray demux` reports missing `--playlist` | These commands require an explicit playlist number. |
+| The wrong audio/subtitle streams were extracted | Use `bluray tracks --playlist ID`, then specify **stream indexes**, not PIDs, with `--streams`. |
+| The DVD remux command rejects the destination | DVD `remux --output` is an **output directory**. Blu-ray `remux --output` is a **new .mkv/.m2ts filename**. |
+| Blu-ray DEMUX rejects the output folder | Create an existing, writable directory before using `--output`. |
+| M2TS fails with SRT, ASS or another codec | M2TS supports only appropriate Blu-ray-compatible codecs. Use MKV for text subtitles, or convert to a supported PGS source before muxing. |
+| The M2TS has no chapters | Expected: M2TS output intentionally excludes chapters. Use MKV to retain them. |
+| M2TS PGS tracks have no displayed language | Not necessarily an error: commercial Blu-rays commonly store subtitle language information in playlist/clip navigation metadata. |
+| A Blu-ray ISO or physical drive cannot be read | Verify actual disc structure, file/device permissions, libbluray-enabled FFmpeg/FFprobe and required authorized protection support. A file extension alone is not enough. |
+| Running a command in the CLI tab doesn't understand `|` or `&&` | The field is not a shell. Use a terminal to chain commands or redirect output. |
+| A command reports that the output file already exists | Choose a new destination filename. Do not rely on an automatic overwrite. |
+
+**Cancellation and storage:** The CLI tab has **Cancel**; in a terminal, use the normal interrupt (for example, **Ctrl+C**). Processing large Blu-rays can take time, and exporting both elementary video and video-only M2TS consumes additional disk space. Ensure the output location has adequate free space and inspect the completed files before deleting anything from the source.
+
+### 10. Quick command reference
+
+```text
+# General
+muksmatt-cli --help
+muksmatt-cli --version
+muksmatt-cli tools
+
+# DVD
+muksmatt-cli scan SOURCE
+muksmatt-cli metadata [--title N] SOURCE
+muksmatt-cli remux [--title N] [--streams 0,1,2] [--no-chapters] [--output DIR] SOURCE
+muksmatt-cli demux [--title N] [--output DIR] [--streams 0,1,2] [--video mpeg2|vob] [--no-chapters] SOURCE
+muksmatt-cli --batch [--log FILE] MOVIES_ROOT [OUTPUT_ROOT]
+
+# Blu-ray
+muksmatt-cli bluray scan SOURCE
+muksmatt-cli bluray tracks --playlist 00800 SOURCE
+muksmatt-cli bluray remux --playlist 00800 --output movie.mkv [--streams 0,1,9] [--no-chapters] SOURCE
+muksmatt-cli bluray remux --playlist 00800 --output movie.m2ts [--streams 0,1,9] SOURCE
+muksmatt-cli bluray demux --playlist 00800 --output EXISTING_DIR [--streams 0,1,9] [--no-chapters] [--video elementary|m2ts|both] SOURCE
+```
+
+Remember: this guide describes the **Windows/Linux desktop CLI**. Advanced GUI **MUX** can additionally mix imported files and edit stream language/title metadata; those particular editing controls are not a separate desktop CLI command.
