@@ -85,7 +85,46 @@ func configureEac3toCommand(cmd *exec.Cmd, bin string) {
 	cmd.Env = env
 }
 
-// eac3toRemuxArgs is `eac3to SOURCE [N)] -progressnumbers OUTPUT`.
+// eac3toLogPath is eac3to.log.txt beside a remux file, or inside a demux folder.
+func eac3toLogPath(beside string) string {
+	const name = "eac3to.log.txt"
+	if strings.TrimSpace(beside) == "" {
+		return name
+	}
+	if st, err := os.Stat(beside); err == nil && st.IsDir() {
+		return filepath.Join(beside, name)
+	}
+	if filepath.Ext(beside) == "" {
+		return filepath.Join(beside, name)
+	}
+	return filepath.Join(filepath.Dir(beside), name)
+}
+
+func eac3toLogFlag(beside string) string {
+	return "-log=" + eac3toLogPath(beside)
+}
+
+// ensureEac3toLog leaves a log eac3to already wrote. If it wrote nothing, the
+// captured console text is saved under the same name.
+func ensureEac3toLog(path, captured string) {
+	if strings.TrimSpace(path) == "" {
+		return
+	}
+	if st, err := os.Stat(path); err == nil && st.Size() > 0 {
+		return
+	}
+	text := captured
+	if strings.TrimSpace(text) == "" {
+		text = "eac3to produced no log.\n"
+	}
+	if !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0755)
+	_ = os.WriteFile(path, []byte(text), 0644)
+}
+
+// eac3toRemuxArgs is `eac3to SOURCE [N)] -progressnumbers -log=eac3to.log.txt OUTPUT`.
 // OUTPUT is last so callers can treat it as the file eac3to creates.
 // A title of 0 is a single file (MKV, M2TS, MPLS) with no disc title selector.
 func eac3toRemuxArgs(source string, title int, output string) []string {
@@ -93,23 +132,25 @@ func eac3toRemuxArgs(source string, title int, output string) []string {
 	if title > 0 && !isMKVSource(source) {
 		args = append(args, fmt.Sprintf("%d)", title))
 	}
-	return append(args, "-progressnumbers", output)
+	return append(args, "-progressnumbers", eac3toLogFlag(output), output)
 }
 
 // eac3toDemuxArgs is `eac3to SOURCE [N)] -demux` or one `ID:track-ID` per
-// selected eac3to track. Track numbers are eac3to's, not FFprobe indexes.
-func eac3toDemuxArgs(source string, title int, tracks []int) []string {
+// selected eac3to track, then -log inside destDir. Track numbers are eac3to's,
+// not FFprobe indexes.
+func eac3toDemuxArgs(source string, title int, tracks []int, destDir string) []string {
 	args := []string{source}
 	if title > 0 && !isMKVSource(source) {
 		args = append(args, fmt.Sprintf("%d)", title))
 	}
 	if len(tracks) == 0 {
-		return append(args, "-demux")
+		args = append(args, "-demux")
+	} else {
+		for _, id := range tracks {
+			args = append(args, fmt.Sprintf("%d:track-%02d", id, id))
+		}
 	}
-	for _, id := range tracks {
-		args = append(args, fmt.Sprintf("%d:track-%02d", id, id))
-	}
-	return args
+	return append(args, eac3toLogFlag(destDir))
 }
 
 func runEac3to(ctx context.Context, bin, dir string, args ...string) ([]byte, error) {
@@ -119,6 +160,14 @@ func runEac3to(ctx context.Context, bin, dir string, args ...string) ([]byte, er
 	}
 	configureEac3toCommand(cmd, bin)
 	out, err := cmd.CombinedOutput()
+	logPath := ""
+	for _, arg := range args {
+		if strings.HasPrefix(arg, "-log=") {
+			logPath = strings.TrimPrefix(arg, "-log=")
+			break
+		}
+	}
+	ensureEac3toLog(logPath, string(out))
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}

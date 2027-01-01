@@ -10,25 +10,43 @@ import (
 )
 
 func TestEac3toRemuxArgs(t *testing.T) {
-	got := strings.Join(eac3toRemuxArgs("/dvd/VIDEO_TS", 3, "/out/movie.mkv"), " ")
-	want := "/dvd/VIDEO_TS 3) -progressnumbers /out/movie.mkv"
+	got := strings.Join(eac3toRemuxArgs("/dvd/VIDEO_TS", 3, filepath.Join("/out", "movie.mkv")), " ")
+	want := "/dvd/VIDEO_TS 3) -progressnumbers -log=" + filepath.Join("/out", "eac3to.log.txt") + " " + filepath.Join("/out", "movie.mkv")
 	if got != want {
 		t.Fatalf("remux args = %q", got)
 	}
-	got = strings.Join(eac3toRemuxArgs("/movies/film.mkv", 1, "/out/film-remux.mkv"), " ")
-	if got != "/movies/film.mkv -progressnumbers /out/film-remux.mkv" {
+	got = strings.Join(eac3toRemuxArgs(filepath.Join("/movies", "film.mkv"), 1, filepath.Join("/out", "film-remux.mkv")), " ")
+	want = filepath.Join("/movies", "film.mkv") + " -progressnumbers -log=" + filepath.Join("/out", "eac3to.log.txt") + " " + filepath.Join("/out", "film-remux.mkv")
+	if got != want {
 		t.Fatalf("mkv remux args = %q", got)
 	}
 }
 
 func TestEac3toDemuxArgs(t *testing.T) {
-	got := strings.Join(eac3toDemuxArgs("/dvd", 1, nil), " ")
-	if got != "/dvd 1) -demux" {
+	got := strings.Join(eac3toDemuxArgs("/dvd", 1, nil, "/out"), " ")
+	want := "/dvd 1) -demux -log=" + filepath.Join("/out", "eac3to.log.txt")
+	if got != want {
 		t.Fatalf("demux args = %q", got)
 	}
-	got = strings.Join(eac3toDemuxArgs("title.m2ts", 0, []int{2, 4}), " ")
-	if got != "title.m2ts 2:track-02 4:track-04" {
+	got = strings.Join(eac3toDemuxArgs("title.m2ts", 0, []int{2, 4}, filepath.Join("/demux", "out")), " ")
+	want = "title.m2ts 2:track-02 4:track-04 -log=" + filepath.Join("/demux", "out", "eac3to.log.txt")
+	if got != want {
 		t.Fatalf("selected demux args = %q", got)
+	}
+}
+
+func TestEac3toLogBesideFileAndFolder(t *testing.T) {
+	dir := t.TempDir()
+	if got := eac3toLogPath(filepath.Join(dir, "movie.mkv")); got != filepath.Join(dir, "eac3to.log.txt") {
+		t.Fatalf("beside file = %q", got)
+	}
+	if got := eac3toLogPath(dir); got != filepath.Join(dir, "eac3to.log.txt") {
+		t.Fatalf("inside folder = %q", got)
+	}
+	ensureEac3toLog(filepath.Join(dir, "eac3to.log.txt"), "")
+	body, err := os.ReadFile(filepath.Join(dir, "eac3to.log.txt"))
+	if err != nil || !strings.Contains(string(body), "no log") {
+		t.Fatalf("fallback log = %q %v", body, err)
 	}
 }
 
