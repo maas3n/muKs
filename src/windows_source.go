@@ -327,7 +327,7 @@ func showMetadata(ctx context.Context) error {
 			fmt.Fprintf(&b, "Subtitle %d: %s%s\r\n", subN, friendlyCodec(s.CodecName), suffix)
 		}
 	}
-	b.WriteString("\r\n────────────────────────────────────────\r\nChapters\r\n────────────────────────────────────────\r\n")
+	b.WriteString("\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\nChapters\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n")
 	if chapterErr != nil {
 		fmt.Fprintf(&b, "Chapter timestamps could not be displayed: %s\r\n", firstLine(chapterErr.Error()))
 		b.WriteString("FFmpeg will still attempt chapter handling during remux when Preserve chapters is enabled.\r\n")
@@ -345,7 +345,7 @@ func showMetadata(ctx context.Context) error {
 	}
 	target := mediaInfoTarget(src)
 	if target != "" && tools.mediainfo != "" {
-		b.WriteString("\r\n────────────────────────────────────────\r\nMediaInfo source details\r\n────────────────────────────────────────\r\n")
+		b.WriteString("\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\nMediaInfo source details\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n")
 		out, miErr := runHidden(ctx, tools.mediainfo, target)
 		if miErr != nil {
 			log.Printf("MediaInfo read failed for %q: %v", target, miErr)
@@ -434,30 +434,37 @@ func remuxSelected(ctx context.Context) error {
 		return binErr
 	}
 	args := eac3toRemuxArgs(src, t.Number, partial)
-	log.Printf("eac3to remux: title=%d source=%q output=%q", t.Number, src, final)
+	logPath := eac3toLogPath(partial)
+	log.Printf("eac3to remux: title=%d source=%q output=%q log=%q", t.Number, src, final, logPath)
 	cmd := exec.CommandContext(ctx, bin, args...)
 	configureEac3toCommand(cmd, bin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		ensureEac3toLog(logPath, err.Error())
 		return err
 	}
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
+		ensureEac3toLog(logPath, err.Error())
 		return err
 	}
 	if err := cmd.Start(); err != nil {
+		ensureEac3toLog(logPath, err.Error())
 		return fmt.Errorf("could not start eac3to: %w", err)
 	}
 	var errBuf bytes.Buffer
 	doneErr := make(chan struct{})
 	go func() { _, _ = io.Copy(&errBuf, stderr); close(doneErr) }()
+	var outBuf bytes.Buffer
 	scanner := bufio.NewScanner(stdout)
 	for scanner.Scan() {
+		line := scanner.Text()
+		outBuf.WriteString(line)
+		outBuf.WriteByte('\n')
 		if err := ctx.Err(); err != nil {
 			break
 		}
-		line := scanner.Text()
 		if strings.HasPrefix(line, "out_time_us=") {
 			us, _ := strconv.ParseInt(strings.TrimPrefix(line, "out_time_us="), 10, 64)
 			if t.Duration > 0 && us > 0 {
@@ -472,6 +479,7 @@ func remuxSelected(ctx context.Context) error {
 	}
 	waitErr := cmd.Wait()
 	<-doneErr
+	ensureEac3toLog(logPath, outBuf.String()+errBuf.String())
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
