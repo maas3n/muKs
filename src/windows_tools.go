@@ -32,6 +32,13 @@ func ensureTools(ctx context.Context, needMediaInfo bool) (toolPaths, error) {
 			tools.eac3to = p
 		}
 	}
+	if p := bdinfoBeside(root); p != "" {
+		tools.bdinfo = p
+	} else if exe, err := os.Executable(); err == nil {
+		if p = bdinfoBeside(filepath.Dir(exe)); p != "" {
+			tools.bdinfo = p
+		}
+	}
 	return tools, nil
 }
 
