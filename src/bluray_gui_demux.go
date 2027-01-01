@@ -155,5 +155,6 @@ func guiBlurayDemuxWithVideoMode(ctx context.Context, path string, playlistID in
 	if len(exports) == 0 {
 		return final, errors.New("no Blu-ray streams selected")
 	}
+	_ = writeBDInfoLog(ctx, tools, source, playlist.Number, final)
 	return final, nil
 }

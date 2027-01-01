@@ -42,6 +42,7 @@ Source: "bundled-tools\bluray-nav\*"; DestDir: "{app}"; Flags: ignoreversion rec
 Source: "bundled-tools\ffmpeg-2026-09-08\*"; DestDir: "{localappdata}\muKsMaTT\tools\ffmpeg-2026-09-08"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "bundled-tools\mediainfo-26.05\MediaInfo.exe"; DestDir: "{localappdata}\muKsMaTT\tools\mediainfo-26.05"; Flags: ignoreversion
 Source: "bundled-tools\eac3to\*"; DestDir: "{localappdata}\muKsMaTT\tools\eac3to"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "bundled-tools\bdinfo\*"; DestDir: "{localappdata}\muKsMaTT\tools\bdinfo"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 
 [Icons]

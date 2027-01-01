@@ -41,6 +41,12 @@ if [[ -d "$WORK/deb-root/usr/lib/muksmatt/eac3to_4.02_linux_test" ]]; then
   mkdir -p "$PAYLOAD/eac3to_4.02_linux_test"
   cp -a "$WORK/deb-root/usr/lib/muksmatt/eac3to_4.02_linux_test/." "$PAYLOAD/eac3to_4.02_linux_test/"
 fi
+if [[ -x "$WORK/deb-root/usr/lib/muksmatt/bdinfo/bdinfo-rs" ]]; then
+  install -m 0755 "$WORK/deb-root/usr/lib/muksmatt/bdinfo/bdinfo-rs" "$PAYLOAD/bdinfo-rs"
+  mkdir -p "$PAYLOAD/licenses"
+  cp -a "$WORK/deb-root/usr/lib/muksmatt/bdinfo/LICENSE" "$PAYLOAD/licenses/bdinfo-rs-LICENSE"
+  cp -a "$WORK/deb-root/usr/lib/muksmatt/bdinfo/SOURCE.txt" "$PAYLOAD/licenses/bdinfo-rs-SOURCE.txt"
+fi
 gcc -O2 -Wall -Wextra "$ROOT/packaging/linux/graphics-probe.c" -o "$PAYLOAD/graphics-probe" -lGL -lX11
 python3 "$ROOT/packaging/linux/bundle-standalone-libs.py" "$PAYLOAD"
 # libdvdread loads libdvdcss with dlopen. Keep it inside the standalone's
