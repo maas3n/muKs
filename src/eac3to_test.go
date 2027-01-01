@@ -3,6 +3,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -27,5 +29,20 @@ func TestEac3toDemuxArgs(t *testing.T) {
 	got = strings.Join(eac3toDemuxArgs("title.m2ts", 0, []int{2, 4}), " ")
 	if got != "title.m2ts 2:track-02 4:track-04" {
 		t.Fatalf("selected demux args = %q", got)
+	}
+}
+
+func TestEac3toBesidePackage(t *testing.T) {
+	root := t.TempDir()
+	pkg := filepath.Join(root, "tools", "eac3to")
+	if err := os.MkdirAll(pkg, 0755); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(pkg, "eac3to.exe")
+	if err := os.WriteFile(bin, []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if got := eac3toBeside(root); got != bin {
+		t.Fatalf("beside = %q", got)
 	}
 }

@@ -77,12 +77,28 @@ func inspectSystemTools(ctx context.Context) (toolPaths, error) {
 		return toolPaths{}, fmt.Errorf("system FFmpeg is not suitable: %w", err)
 	}
 	mediainfo, _ := exec.LookPath("mediainfo")
-	return toolPaths{ffmpeg: ffmpeg, ffprobe: ffprobe, mediainfo: mediainfo, source: "system"}, nil
+	eac, _ := eac3toExecutable(toolPaths{})
+	return toolPaths{ffmpeg: ffmpeg, ffprobe: ffprobe, mediainfo: mediainfo, eac3to: eac, source: "system"}, nil
 }
 
 func ensureTools(ctx context.Context, needMediaInfo bool, progress progressFunc) (toolPaths, error) {
 	if progress == nil {
 		progress = noopProgress
+	}
+	if exe, err := os.Executable(); err == nil {
+		ff := filepath.Join(filepath.Dir(exe), "tools", "ffmpeg", "ffmpeg")
+		fp := filepath.Join(filepath.Dir(exe), "tools", "ffmpeg", "ffprobe")
+		if fileExists(ff) && fileExists(fp) {
+			if err := checkDVDDemuxer(ctx, ff); err != nil {
+				return toolPaths{}, fmt.Errorf("bundled FFmpeg is not suitable: %w", err)
+			}
+			mi := filepath.Join(filepath.Dir(exe), "tools", "mediainfo", "mediainfo")
+			if !fileExists(mi) {
+				mi = ""
+			}
+			eac, _ := eac3toExecutable(toolPaths{})
+			return toolPaths{ffmpeg: ff, ffprobe: fp, mediainfo: mi, eac3to: eac, source: "bundled"}, nil
+		}
 	}
 	if tools, err := inspectSystemTools(ctx); err == nil {
 		if needMediaInfo && tools.mediainfo == "" {
@@ -106,10 +122,11 @@ func ensureTools(ctx context.Context, needMediaInfo bool, progress progressFunc)
 		return toolPaths{}, fmt.Errorf("managed FFmpeg self-check failed: %w", err)
 	}
 	mediainfo, _ := exec.LookPath("mediainfo")
+	eac, _ := eac3toExecutable(toolPaths{})
 	if needMediaInfo && mediainfo == "" {
 		progress(1, "Managed FFmpeg ready; MediaInfo is not installed (optional).")
 	}
-	return toolPaths{ffmpeg: ffmpeg, ffprobe: ffprobe, mediainfo: mediainfo, source: "managed"}, nil
+	return toolPaths{ffmpeg: ffmpeg, ffprobe: ffprobe, mediainfo: mediainfo, eac3to: eac, source: "managed"}, nil
 }
 
 func checkDVDDemuxer(ctx context.Context, ffmpeg string) error {
@@ -605,6 +622,7 @@ func remuxTitle(ctx context.Context, src string, title titleInfo, outDir string,
 	}
 	args := eac3toRemuxArgs(src, title.Number, partial)
 	cmd := exec.CommandContext(ctx, bin, args...)
+	configureEac3toCommand(cmd, bin)
 	configureDVDLibrarySearch(cmd, bin)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

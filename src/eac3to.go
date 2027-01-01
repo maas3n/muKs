@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -15,12 +17,72 @@ func eac3toExecutable(tools toolPaths) (string, error) {
 	if strings.TrimSpace(tools.eac3to) != "" {
 		return tools.eac3to, nil
 	}
+	if exe, err := os.Executable(); err == nil {
+		if path := eac3toBeside(filepath.Dir(exe)); path != "" {
+			return path, nil
+		}
+	}
+	if path := eac3toBeside("/usr/lib/muksmatt"); path != "" {
+		return path, nil
+	}
 	for _, name := range []string{"eac3to", "eac3to.exe"} {
 		if path, err := exec.LookPath(name); err == nil {
 			return path, nil
 		}
 	}
-	return "", errors.New("eac3to was not found on PATH. Install eac3to (on Linux, a Wine wrapper named eac3to is fine) and retry")
+	return "", errors.New("eac3to was not found beside muKsMaTT or on PATH")
+}
+
+// eac3toBeside finds an unmodified eac3to package shipped with muKsMaTT.
+func eac3toBeside(root string) string {
+	if strings.TrimSpace(root) == "" {
+		return ""
+	}
+	candidates := []string{
+		filepath.Join(root, "muKsMaTTData", "tools", "eac3to", "eac3to.exe"),
+		filepath.Join(root, "tools", "eac3to", "eac3to.exe"),
+		filepath.Join(root, "tools", "eac3to", "eac3to"),
+		filepath.Join(root, "eac3to", "eac3to.exe"),
+		filepath.Join(root, "eac3to", "eac3to"),
+		filepath.Join(root, "eac3to_4.02_linux_test", "eac3to"),
+		filepath.Join(root, "tools", "eac3to_4.02_linux_test", "eac3to"),
+	}
+	for _, path := range candidates {
+		if fileExists(path) {
+			return path
+		}
+	}
+	return ""
+}
+
+// eac3to DLLs and shared libraries load from the package directory.
+func configureEac3toCommand(cmd *exec.Cmd, bin string) {
+	if cmd == nil || strings.TrimSpace(bin) == "" {
+		return
+	}
+	dir := filepath.Dir(bin)
+	env := cmd.Env
+	if env == nil {
+		env = os.Environ()
+	}
+	prepend := func(key, value string) {
+		prefix := key + "="
+		for i, entry := range env {
+			if strings.HasPrefix(entry, prefix) {
+				rest := strings.TrimPrefix(entry, prefix)
+				if rest == "" {
+					env[i] = prefix + value
+				} else {
+					env[i] = prefix + value + string(os.PathListSeparator) + rest
+				}
+				return
+			}
+		}
+		env = append(env, prefix+value)
+	}
+	prepend("PATH", dir)
+	prepend("LD_LIBRARY_PATH", dir)
+	cmd.Env = env
 }
 
 // eac3toRemuxArgs is `eac3to SOURCE [N)] -progressnumbers OUTPUT`.
@@ -55,6 +117,7 @@ func runEac3to(ctx context.Context, bin, dir string, args ...string) ([]byte, er
 	if dir != "" {
 		cmd.Dir = dir
 	}
+	configureEac3toCommand(cmd, bin)
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		return out, ctx.Err()

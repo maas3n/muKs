@@ -436,6 +436,7 @@ func remuxSelected(ctx context.Context) error {
 	args := eac3toRemuxArgs(src, t.Number, partial)
 	log.Printf("eac3to remux: title=%d source=%q output=%q", t.Number, src, final)
 	cmd := exec.CommandContext(ctx, bin, args...)
+	configureEac3toCommand(cmd, bin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

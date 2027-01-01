@@ -2,6 +2,16 @@
 
 muKsMaTT relies on FFmpeg/FFprobe and MediaInfo on desktop platforms. Their source or binary distributions are not committed to the normal repository history. Self-contained release packages download/build the pinned versions during CI, verify them, and then bundle the resulting runtime privately with muKsMaTT.
 
+## eac3to
+
+Remux and demux call eac3to. The package is bundled unmodified. Its license allows free redistribution only when no file is deleted or changed, and it allows a freeware program that is not sold to call it. muKsMaTT is MIT and is not sold.
+
+- Windows: eac3to 4.05, `eac3to_4.05.rar`
+  SHA-256: `4b096d6bfab570b03eb78585212a297d4d01b7cc34508c80682c99096d3c8b6d`
+- Linux: eac3to 4.02 native test build, `eac3to_4.02_linux.tar.gz`
+  SHA-256: `1af3712d1f4bb85d240364d61a79fc8e1197b085dc67c072bb798d122eec1dea`
+- License: freeware, Copyright Mathias Rauen. The Windows package includes `license.txt` and `legal stuff/`.
+
 ## Inherited MattMux Windows 1.2.0 provenance
 
 ### FFmpeg / FFprobe

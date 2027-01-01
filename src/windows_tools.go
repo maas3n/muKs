@@ -25,6 +25,13 @@ func ensureTools(ctx context.Context, needMediaInfo bool) (toolPaths, error) {
 	if !fileExists(tools.ffmpeg) || !fileExists(tools.ffprobe) { setStatus("Preparing FFmpeg — downloading verified release…"); if err := installFFmpeg(ctx, ffDir); err != nil { return toolPaths{}, err } }
 	if err := checkDVDDemuxer(ctx, tools.ffmpeg); err != nil { return toolPaths{}, err }
 	if needMediaInfo && !fileExists(tools.mediainfo) { setStatus("Preparing MediaInfo — downloading verified release…"); if err := installMediaInfo(ctx, miDir); err != nil { return toolPaths{}, err } }
+	if p := eac3toBeside(root); p != "" {
+		tools.eac3to = p
+	} else if exe, err := os.Executable(); err == nil {
+		if p = eac3toBeside(filepath.Dir(exe)); p != "" {
+			tools.eac3to = p
+		}
+	}
 	return tools, nil
 }
 

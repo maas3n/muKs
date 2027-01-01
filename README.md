@@ -7,7 +7,7 @@
 
 The GUI is `muksmatt`. The CLI is `muksmatt-cli` (`muksmatt-cli.exe` on Windows). The Linux standalone accepts the same subcommands directly, and `--cli` still works.
 
-**Remux and demux use [eac3to](https://www.videohelp.com/software/eac3to).** It must be on `PATH` (`eac3to` or `eac3to.exe`). On Linux that is usually a Wine wrapper. Scanning and metadata still use FFmpeg. eac3to writes the MKV for a remux (`eac3to SOURCE [N)] -progressnumbers OUTPUT.mkv`) and demuxes with `eac3to SOURCE [N)] -demux`. `--streams` are eac3to track numbers. The ADVANCED tab can still mux selected streams from more than one file with FFmpeg, because eac3to does not join arbitrary files.
+**Remux and demux use bundled [eac3to](https://www.videohelp.com/software/eac3to).** Windows packages include the unmodified eac3to 4.05 directory (`eac3to.exe` and its DLLs). Linux packages include the unmodified native eac3to 4.02 test build. Scanning and metadata still use the bundled GPL FFmpeg. `--streams` are eac3to track numbers. The ADVANCED tab can still mux selected streams from more than one file with FFmpeg, because eac3to does not join arbitrary files.
 
 Encrypted DVD and Blu-ray discs are not validated. Test only discs you are allowed to process.
 

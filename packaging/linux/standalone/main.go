@@ -131,7 +131,14 @@ func graphicsEnv(root string, env []string) ([]string, error) {
 
 func runtimeEnv(root string) []string {
 	env := os.Environ()
-	for key, dir := range map[string]string{"PATH": root, "LD_LIBRARY_PATH": filepath.Join(root, "lib")} {
+	path := root
+	lib := filepath.Join(root, "lib")
+	eac := filepath.Join(root, "eac3to_4.02_linux_test")
+	if st, err := os.Stat(eac); err == nil && st.IsDir() {
+		path = eac + string(os.PathListSeparator) + path
+		lib = eac + string(os.PathListSeparator) + lib
+	}
+	for key, dir := range map[string]string{"PATH": path, "LD_LIBRARY_PATH": lib} {
 		if old := os.Getenv(key); old != "" {
 			dir += string(os.PathListSeparator) + old
 		}

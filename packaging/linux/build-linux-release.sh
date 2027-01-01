@@ -190,6 +190,8 @@ install -m 0755 "$WORK/bin/muksmatt-bluray-nav" "$DEBROOT/usr/lib/muksmatt/app/m
 install -m 0755 "$BUNDLED_FFMPEG" "$DEBROOT/usr/lib/muksmatt/ffmpeg-bin/ffmpeg"
 install -m 0755 "$BUNDLED_FFPROBE" "$DEBROOT/usr/lib/muksmatt/ffmpeg-bin/ffprobe"
 install -m 0755 "$BUNDLED_MEDIAINFO" "$DEBROOT/usr/lib/muksmatt/mediainfo-bin/mediainfo"
+python3 "$ROOT/packaging/fetch_eac3to.py" --platform linux --dest "$WORK/eac3to-linux"
+cp -a "$WORK/eac3to-linux/eac3to_4.02_linux_test" "$DEBROOT/usr/lib/muksmatt/"
 cp -a "$LIBDVDCSS_PREFIX"/lib/libdvdcss.so* "$DEBROOT/usr/lib/muksmatt/ffmpeg-bin/"
 
 # These launchers modify PATH only for the muKsMaTT child process. They do not
@@ -201,8 +203,9 @@ cat > "$DEBROOT/usr/bin/muksmatt" <<'LAUNCHER'
 set -eu
 FFDIR=/usr/lib/muksmatt/ffmpeg-bin
 MIDIR=/usr/lib/muksmatt/mediainfo-bin
-PATH="$FFDIR:$MIDIR:$PATH"
-LD_LIBRARY_PATH="$FFDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+EACDIR=/usr/lib/muksmatt/eac3to_4.02_linux_test
+PATH="$FFDIR:$MIDIR:$EACDIR:$PATH"
+LD_LIBRARY_PATH="$FFDIR:$EACDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export PATH LD_LIBRARY_PATH
 exec /usr/lib/muksmatt/app/muksmatt-bin "$@"
 LAUNCHER
@@ -213,8 +216,9 @@ cat > "$DEBROOT/usr/bin/muksmatt-cli" <<'LAUNCHER'
 set -eu
 FFDIR=/usr/lib/muksmatt/ffmpeg-bin
 MIDIR=/usr/lib/muksmatt/mediainfo-bin
-PATH="$FFDIR:$MIDIR:$PATH"
-LD_LIBRARY_PATH="$FFDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+EACDIR=/usr/lib/muksmatt/eac3to_4.02_linux_test
+PATH="$FFDIR:$MIDIR:$EACDIR:$PATH"
+LD_LIBRARY_PATH="$FFDIR:$EACDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export PATH LD_LIBRARY_PATH
 exec /usr/lib/muksmatt/app/muksmatt-cli-bin "$@"
 LAUNCHER
@@ -232,7 +236,7 @@ Homepage: https://github.com/maas3n/muksmatt
 Description: Self-contained lossless DVD title remuxer
  muKsMaTT scans DVD-Video titles and remuxes the selected title to MKV without
  transcoding. This package installs the muKsMaTT desktop GUI and CLI together
- with private FFmpeg, FFprobe and MediaInfo binaries under /usr/lib/muksmatt.
+ with private FFmpeg, FFprobe, MediaInfo and eac3to binaries under /usr/lib/muksmatt.
  Existing distro multimedia tools and the user's system PATH are never replaced.
 CONTROL
 
@@ -253,7 +257,7 @@ muKsMaTT for Debian/Ubuntu
 =========================
 
 This .deb is the self-contained Linux installer for muKsMaTT $APP_VERSION.
-Install this one package; FFmpeg, FFprobe and MediaInfo are already included.
+Install this one package; FFmpeg, FFprobe, MediaInfo and eac3to are already included.
 
 Commands installed by this package:
   /usr/bin/muksmatt
@@ -263,6 +267,7 @@ Private bundled tools used only by muKsMaTT:
   /usr/lib/muksmatt/ffmpeg-bin/ffmpeg
   /usr/lib/muksmatt/ffmpeg-bin/ffprobe
   /usr/lib/muksmatt/mediainfo-bin/mediainfo
+  /usr/lib/muksmatt/eac3to_4.02_linux_test/eac3to
 
 muKsMaTT DOES NOT install or replace:
   /usr/bin/ffmpeg

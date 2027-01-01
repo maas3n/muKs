@@ -37,6 +37,10 @@ install -m 0755 "$FFMPEG" "$PAYLOAD/ffmpeg"
 install -m 0755 "$FFPROBE" "$PAYLOAD/ffprobe"
 install -m 0755 "$MEDIAINFO" "$PAYLOAD/mediainfo"
 install -m 0755 "$BLURAY_NAV" "$PAYLOAD/muksmatt-bluray-nav"
+if [[ -d "$WORK/deb-root/usr/lib/muksmatt/eac3to_4.02_linux_test" ]]; then
+  mkdir -p "$PAYLOAD/eac3to_4.02_linux_test"
+  cp -a "$WORK/deb-root/usr/lib/muksmatt/eac3to_4.02_linux_test/." "$PAYLOAD/eac3to_4.02_linux_test/"
+fi
 gcc -O2 -Wall -Wextra "$ROOT/packaging/linux/graphics-probe.c" -o "$PAYLOAD/graphics-probe" -lGL -lX11
 python3 "$ROOT/packaging/linux/bundle-standalone-libs.py" "$PAYLOAD"
 # libdvdread loads libdvdcss with dlopen. Keep it inside the standalone's

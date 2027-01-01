@@ -96,7 +96,7 @@ func remuxDVDWindows(ctx context.Context, src string, title titleInfo, outDir st
 	if err != nil {
 		return "", err
 	}
-	if _, err := runHidden(ctx, bin, eac3toRemuxArgs(src, title.Number, partial)...); err != nil {
+	if _, err := runEac3to(ctx, bin, "", eac3toRemuxArgs(src, title.Number, partial)...); err != nil {
 		return "", fmt.Errorf("eac3to batch remux failed: %w", err)
 	}
 	if err := validateAndSyncOutput(partial); err != nil {
