@@ -7,6 +7,9 @@ on:
     paths:
       - 'src/**'
       - '.github/workflows/apple.yml'
+      - 'packaging/macos/**'
+      - 'scripts/build-libdvdcss.sh'
+      - 'tools/bluray/**'
       - 'README.md'
   workflow_dispatch:
 
@@ -16,6 +19,7 @@ permissions:
 jobs:
   macos:
     runs-on: macos-15
+    timeout-minutes: 180
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -56,31 +60,39 @@ jobs:
           cp "$RUNNER_TEMP/bdinfo-rs/target/release/bdinfo-rs" "$RUNNER_TEMP/bdinfo-rs-bin"
           cp "$RUNNER_TEMP/bdinfo-rs/LICENSE" "$RUNNER_TEMP/bdinfo-LICENSE"
 
+      - name: Bundle third-party tools
+        timeout-minutes: 120
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/muKsMaTT-macos"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          bash packaging/macos/bundle-third-party.sh "$stage"
+
       - name: Pack the macOS folder
         run: |
           set -euo pipefail
           stage="$RUNNER_TEMP/muKsMaTT-macos"
-          mkdir -p "$stage"
           cp "$RUNNER_TEMP/muksmatt" "$RUNNER_TEMP/muksmatt-cli" "$RUNNER_TEMP/muksmatt-cli-amd64" "$stage/"
           cp "$RUNNER_TEMP/bdinfo-rs-bin" "$stage/bdinfo-rs"
           cp "$RUNNER_TEMP/bdinfo-LICENSE" "$stage/bdinfo-rs-LICENSE"
-          chmod 755 "$stage/muksmatt" "$stage/muksmatt-cli" "$stage/muksmatt-cli-amd64" "$stage/bdinfo-rs"
+          chmod 755 "$stage/muksmatt" "$stage/muksmatt-cli" "$stage/muksmatt-cli-amd64" "$stage/bdinfo-rs" "$stage/muksmatt-bluray-nav"
           printf '%s\n' \
             'muKsMaTT for macOS' \
             '' \
             'muksmatt is the Apple Silicon GUI. muksmatt-cli is the Apple Silicon CLI.' \
-            'muksmatt-cli-amd64 is the Intel CLI only.' \
+            'muksmatt-cli-amd64 is the Intel CLI only. The bundled tools are Apple Silicon.' \
             '' \
             'This folder is not signed. The first launch needs a right-click and Open.' \
             '' \
-            'Scanning and demux use FFmpeg from Homebrew, and it must include the dvdvideo demuxer.' \
+            'tools/ffmpeg is a GPL FFmpeg 7.1.1 build with the dvdvideo demuxer and the bluray protocol.' \
+            'tools/mediainfo is MediaInfo. libdvdcss 1.6.0 is beside FFmpeg.' \
+            'bdinfo-rs is the bundled LGPL 5.0.0 binary. muksmatt-bluray-nav reads Blu-ray layouts.' \
             'Demux writes ffmpeg.log.txt in the demux folder.' \
-            'Remux stays on eac3to, which has no macOS build, so remux does not run.' \
-            'bdinfo-rs is the bundled LGPL 5.0.0 binary.' \
             'A Blu-ray folder or ISO gets the BDInfo report beside the source.' \
             '' \
-            'iOS is not this app. iOS cannot launch eac3to, FFmpeg, or bdinfo-rs' \
-            'as separate programs, and there is no eac3to for iOS.' \
+            'eac3to has no macOS build, so remux does not run.' \
+            'iOS is not this app.' \
             > "$stage/README.txt"
           ditto -c -k --keepParent "$stage" "$RUNNER_TEMP/muKsMaTT-macos.zip"
 

@@ -24,6 +24,20 @@ Blu-ray remux and demux write a BDInfo report with [bdinfo-rs](https://github.co
 - Source: https://github.com/agentjp/bdinfo-rs/releases/tag/v5.0.0
 - Android: bdinfo-rs 5.0.0 built from that tag for `arm64-v8a` and `x86_64`, packaged under `android/app/src/main/assets/bdinfo/` with `LICENSE` and `NOTICE`.
 
+## macOS release bundle
+
+The Apple workflow builds the tools that exist for macOS and copies them into the unsigned Apple Silicon folder. eac3to is not part of that folder.
+
+- FFmpeg / FFprobe: 7.1.1 from `https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz`
+  SHA-256: `733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1`
+  GPL build (`--enable-gpl --enable-version3`) with libdvdnav, libdvdread, and libbluray, so `dvdvideo` and the `bluray` protocol are present. Homebrew supplies those libraries and the workflow rewrites them into `tools/ffmpeg/lib`.
+- libdvdcss: 1.6.0, the same pinned source as Windows and Linux, built as a dylib and placed beside FFmpeg.
+- MediaInfo: the Homebrew CLI, with its libraries rewritten into `tools/mediainfo/lib`.
+- bdinfo-rs: 5.0.0 built from the tagged source on the Mac runner.
+- `muksmatt-bluray-nav`: compiled against Homebrew libbluray, with that library rewritten into `lib/`.
+
+The bundled tools are Apple Silicon. The Intel CLI in the same zip does not include a second copy.
+
 bdinfo-rs refuses to measure an AACS-encrypted disc. A decrypted BDMV folder or decrypted ISO is required. The report is written next to that source, not next to the remux or demux output.
 
 ## Inherited MattMux Windows 1.2.0 provenance

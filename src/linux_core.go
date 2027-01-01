@@ -110,7 +110,7 @@ func ensureTools(ctx context.Context, needMediaInfo bool, progress progressFunc)
 		return tools, nil
 	}
 	if runtime.GOOS == "darwin" {
-		return toolPaths{}, errors.New("macOS needs FFmpeg with the dvdvideo demuxer on PATH, such as Homebrew ffmpeg. muKsMaTT does not install the Linux FFmpeg build on macOS, and eac3to has no macOS build")
+		return toolPaths{}, errors.New("macOS FFmpeg with the dvdvideo demuxer was not found beside the app or on PATH")
 	}
 	progress(0, "System FFmpeg missing or incompatible; preparing muKsMaTT-managed FFmpeg…")
 	root, err := cacheRoot()

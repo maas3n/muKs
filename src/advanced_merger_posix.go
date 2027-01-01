@@ -5,9 +5,15 @@ package main
 import (
 	"context"
 	"os/exec"
+	"runtime"
 )
 
 func mergerTools(ctx context.Context) (toolPaths, error) {
+	// The macOS release carries its own FFmpeg. Prefer that over a Homebrew
+	// build, which usually has no dvdvideo demuxer.
+	if runtime.GOOS == "darwin" {
+		return ensureTools(ctx, false, func(float64, string) {})
+	}
 	// Ordinary media does not require the dvdvideo demuxer.
 	ffmpeg, e1 := exec.LookPath("ffmpeg")
 	ffprobe, e2 := exec.LookPath("ffprobe")

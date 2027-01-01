@@ -35,6 +35,28 @@ func TestConfigureDVDLibrarySearchUsesToolAdjacentRuntime(t *testing.T) {
 	}
 }
 
+func TestConfigureDVDLibrarySearchFindsMacCSSLibrary(t *testing.T) {
+	dir := t.TempDir()
+	tool := filepath.Join(dir, "ffmpeg")
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "libdvdcss.dylib"), []byte("fixture"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(tool)
+	configureDVDLibrarySearch(cmd, tool)
+	var got string
+	for _, item := range cmd.Env {
+		if strings.HasPrefix(item, "LD_LIBRARY_PATH=") {
+			got = strings.TrimPrefix(item, "LD_LIBRARY_PATH=")
+		}
+	}
+	if !strings.Contains(got, dir) {
+		t.Fatalf("LD_LIBRARY_PATH=%q, want %s", got, dir)
+	}
+}
+
 func TestConfigureDVDLibrarySearchDoesNotInventRuntimePath(t *testing.T) {
 	tool := filepath.Join(t.TempDir(), "ffmpeg")
 	cmd := exec.Command(tool)
