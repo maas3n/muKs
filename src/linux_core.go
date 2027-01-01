@@ -621,35 +621,43 @@ func remuxTitle(ctx context.Context, src string, title titleInfo, outDir string,
 		return "", binErr
 	}
 	args := eac3toRemuxArgs(src, title.Number, partial)
+	logPath := eac3toLogPath(partial)
 	cmd := exec.CommandContext(ctx, bin, args...)
 	configureEac3toCommand(cmd, bin)
 	configureDVDLibrarySearch(cmd, bin)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		ensureEac3toLog(logPath, err.Error())
 		return "", err
 	}
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
+		ensureEac3toLog(logPath, err.Error())
 		return "", err
 	}
 	if err := cmd.Start(); err != nil {
+		ensureEac3toLog(logPath, err.Error())
 		return "", err
 	}
 	var errBuf bytes.Buffer
 	done := make(chan struct{})
 	go func() { _, _ = io.Copy(&errBuf, stderr); close(done) }()
+	var outBuf bytes.Buffer
 	scanner := bufio.NewScanner(stdout)
 	for scanner.Scan() {
+		line := scanner.Text()
+		outBuf.WriteString(line)
+		outBuf.WriteByte('\n')
 		if ctx.Err() != nil {
 			break
 		}
-		line := scanner.Text()
 		if strings.Contains(line, "%") {
 			progress(0, fmt.Sprintf("Remuxing title %d with eac3to… %s", title.Number, strings.TrimSpace(line)))
 		}
 	}
 	waitErr := cmd.Wait()
 	<-done
+	ensureEac3toLog(logPath, outBuf.String()+errBuf.String())
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
