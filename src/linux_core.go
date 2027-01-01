@@ -108,7 +108,7 @@ func ensureTools(ctx context.Context, needMediaInfo bool, progress progressFunc)
 		}
 		return tools, nil
 	}
-	progress(0, "System FFmpeg missing or incompatible; preparing muKsMaTT-managed FFmpeg\u2026")
+	progress(0, "System FFmpeg missing or incompatible; preparing muKsMaTT-managed FFmpeg…")
 	root, err := cacheRoot()
 	if err != nil {
 		return toolPaths{}, err
@@ -180,7 +180,7 @@ func installLinuxFFmpeg(ctx context.Context, dst string, progress progressFunc) 
 	defer os.RemoveAll(work)
 	archive := filepath.Join(work, linuxFFmpegAsset)
 	url := "https://github.com/BtbN/FFmpeg-Builds/releases/download/" + linuxFFmpegTag + "/" + linuxFFmpegAsset
-	if err := downloadFile(ctx, url, archive, 200<<20, func(f float64) { progress(f*.82, "Downloading verified FFmpeg fallback\u2026") }); err != nil {
+	if err := downloadFile(ctx, url, archive, 200<<20, func(f float64) { progress(f*.82, "Downloading verified FFmpeg fallback…") }); err != nil {
 		return fmt.Errorf("FFmpeg download failed: %w", err)
 	}
 	if err := verifySHA256(archive, linuxFFmpegSHA256); err != nil {
@@ -194,7 +194,7 @@ func installLinuxFFmpeg(ctx context.Context, dst string, progress progressFunc) 
 	if err := os.MkdirAll(extract, 0755); err != nil {
 		return err
 	}
-	progress(.85, "Extracting FFmpeg\u2026")
+	progress(.85, "Extracting FFmpeg…")
 	cmd := exec.CommandContext(ctx, tarPath, "-xJf", archive, "-C", extract)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("FFmpeg extraction failed: %v: %s", err, strings.TrimSpace(string(out)))
@@ -409,7 +409,7 @@ func discoverDVDTitlesViaDVDVideo(ctx context.Context, src string, tools toolPat
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		progress(float64(n-1)/float64(maxTitle), fmt.Sprintf("Scanning DVD title %d of %d\u2026", n, maxTitle))
+		progress(float64(n-1)/float64(maxTitle), fmt.Sprintf("Scanning DVD title %d of %d…", n, maxTitle))
 		d, err := readDVDVideoTitleDuration(ctx, tools.ffprobe, src, n)
 		if err != nil {
 			continue
@@ -531,7 +531,7 @@ func metadataText(ctx context.Context, src string, title titleInfo, tools toolPa
 	}
 	chapters, source, chapterErr := detectChapters(ctx, tools.ffprobe, src, title.Number)
 	var b strings.Builder
-	fmt.Fprintf(&b, "muKsMaTT \u2014 DVD title %d\nDuration: %s\n\n", title.Number, formatDuration(title.Duration))
+	fmt.Fprintf(&b, "muKsMaTT — DVD title %d\nDuration: %s\n\n", title.Number, formatDuration(title.Duration))
 	vn, an, sn := 0, 0, 0
 	for _, s := range probe.Streams {
 		lang := strings.TrimSpace(s.Tags["language"])
@@ -618,7 +618,7 @@ func remuxTitle(ctx context.Context, src string, title titleInfo, outDir string,
 	if progress == nil {
 		progress = noopProgress
 	}
-	progress(0, fmt.Sprintf("Remuxing title %d with eac3to\u2026", title.Number))
+	progress(0, fmt.Sprintf("Remuxing title %d with eac3to…", title.Number))
 	bin, binErr := eac3toExecutable(tools)
 	if binErr != nil {
 		return "", binErr
@@ -655,7 +655,7 @@ func remuxTitle(ctx context.Context, src string, title titleInfo, outDir string,
 			break
 		}
 		if strings.Contains(line, "%") {
-			progress(0, fmt.Sprintf("Remuxing title %d with eac3to\u2026 %s", title.Number, strings.TrimSpace(line)))
+			progress(0, fmt.Sprintf("Remuxing title %d with eac3to… %s", title.Number, strings.TrimSpace(line)))
 		}
 	}
 	waitErr := cmd.Wait()
