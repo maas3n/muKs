@@ -122,22 +122,38 @@ func guiBlurayDemuxWithVideoMode(ctx context.Context, path string, playlistID in
 		}
 	}()
 
-	bin, err := eac3toExecutable(tools)
-	if err != nil {
-		return final, err
-	}
 	input := playlist.File
 	if input == "" {
 		input = source.Input
 	}
-	tracks := make([]int, 0, len(exports))
-	if indexes != nil {
+	if demuxEngineIsFFmpeg() {
+		items := make([]ffmpegDemuxItem, 0, len(exports))
 		for _, item := range exports {
-			tracks = append(tracks, item.stream.Index)
+			items = append(items, ffmpegDemuxItem{
+				Index:  item.stream.Index,
+				Codec:  item.stream.Codec,
+				Format: item.format,
+				Path:   filepath.Join(final, fmt.Sprintf("track-%02d.%s", item.stream.Index, item.format.Extension)),
+			})
 		}
-	}
-	if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(input, 0, tracks, final)...); err != nil {
-		return final, fmt.Errorf("eac3to Blu-ray demux failed: %w", err)
+		if err = ffmpegDemuxItems(ctx, tools.ffmpeg, input, 0, final, items); err != nil {
+			return final, fmt.Errorf("ffmpeg Blu-ray demux failed: %w", err)
+		}
+	} else {
+		bin, binErr := eac3toExecutable(tools)
+		if binErr != nil {
+			err = binErr
+			return final, err
+		}
+		tracks := make([]int, 0, len(exports))
+		if indexes != nil {
+			for _, item := range exports {
+				tracks = append(tracks, item.stream.Index)
+			}
+		}
+		if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(input, 0, tracks, final)...); err != nil {
+			return final, fmt.Errorf("eac3to Blu-ray demux failed: %w", err)
+		}
 	}
 	if chapters && len(playlist.Chapters) > 0 {
 		var b strings.Builder

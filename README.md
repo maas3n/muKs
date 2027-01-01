@@ -40,9 +40,9 @@ The Android port is the app in [`android/`](android/README.md), id `io.github.ma
 
 ### macOS and iOS
 
-macOS uses the same Go app as Linux. GitHub Actions builds it on a Mac: [Apple workflow](.github/workflows/apple.yml). The artifact is an unsigned Apple Silicon GUI (`muksmatt`), the matching CLI, an Intel CLI, and bdinfo-rs 5.0.0. Scanning needs a local FFmpeg with the `dvdvideo` demuxer, such as Homebrew `ffmpeg`. muKsMaTT does not download the Linux FFmpeg build on a Mac.
+macOS uses the same Go app as Linux. GitHub Actions builds it on a Mac: [Apple workflow](.github/workflows/apple.yml). The artifact is an unsigned Apple Silicon GUI (`muksmatt`), the matching CLI, an Intel CLI, and bdinfo-rs 5.0.0. Scanning and demux use a local FFmpeg with the `dvdvideo` demuxer, such as Homebrew `ffmpeg`. Demux stream-copies the selected tracks and writes `ffmpeg.log.txt` in the demux folder. muKsMaTT does not download the Linux FFmpeg build on a Mac. Remux stays on eac3to, which has no macOS build, so remux does not run on a Mac.
 
-**eac3to has no macOS or iOS build.** Remux and demux on a Mac run only if an eac3to binary is already on `PATH`. iOS is not shipped. iOS cannot launch eac3to, FFmpeg, or bdinfo-rs as separate programs, which is how this program does the work. An iOS app would need those libraries linked into the process, the same kind of native port as Android, plus an Apple signing team. This environment cannot build or sign an IPA.
+**eac3to has no macOS or iOS build.** Remux on a Mac does not run. Demux does, through FFmpeg. iOS is not shipped. iOS cannot launch FFmpeg or bdinfo-rs as separate programs. An iOS app would need those libraries linked into the process, the same kind of native port as Android, plus an Apple signing team. This environment cannot build or sign an IPA.
 
 ### Blu-ray — experimental DVD-independent path
 

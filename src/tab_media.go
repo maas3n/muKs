@@ -189,16 +189,45 @@ func demuxTab(ctx context.Context, tools toolPaths, source string, title int, ou
 			os.RemoveAll(final)
 		}
 	}()
-	bin, err := eac3toExecutable(tools)
-	if err != nil {
-		return final, err
-	}
-	titleForTool := title
-	if isMKVSource(source) {
-		titleForTool = 0
-	}
-	if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(source, titleForTool, indexes, final)...); err != nil {
-		return final, err
+	if demuxEngineIsFFmpeg() {
+		titleForTool := title
+		if isMKVSource(source) {
+			titleForTool = 0
+		}
+		chosen := map[int]bool{}
+		for _, i := range indexes {
+			chosen[i] = true
+		}
+		items := make([]ffmpegDemuxItem, 0, found)
+		for _, s := range probe.Streams {
+			if s.Kind != "video" && s.Kind != "audio" && s.Kind != "subtitle" {
+				continue
+			}
+			if indexes != nil && !chosen[s.Index] {
+				continue
+			}
+			format, formatErr := streamDemuxFormat(s.Codec, dvdVideo)
+			if formatErr != nil {
+				err = formatErr
+				return final, err
+			}
+			path := filepath.Join(final, fmt.Sprintf("track-%02d.%s", s.Index, format.Extension))
+			items = append(items, ffmpegDemuxItem{Index: s.Index, Codec: s.Codec, Format: format, Path: path})
+		}
+		err = ffmpegDemuxItems(ctx, tools.ffmpeg, source, titleForTool, final, items)
+	} else {
+		bin, binErr := eac3toExecutable(tools)
+		if binErr != nil {
+			err = binErr
+			return final, err
+		}
+		titleForTool := title
+		if isMKVSource(source) {
+			titleForTool = 0
+		}
+		if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(source, titleForTool, indexes, final)...); err != nil {
+			return final, err
+		}
 	}
 	if chapters && len(probe.Chapters) > 0 {
 		var b strings.Builder

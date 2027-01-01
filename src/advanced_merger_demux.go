@@ -172,16 +172,26 @@ func demuxMerger(ctx context.Context, tools toolPaths, selected []mergerStream, 
 			path := filepath.Join(final, fmt.Sprintf("%s-track-%02d.%s", prefix, selectedStream.Track.Index, format.Extension))
 			exports = append(exports, export{selectedStream.Track.Index, format, meta.Extra, meta.Language, path})
 		}
-		bin, binErr := eac3toExecutable(tools)
-		if binErr != nil {
-			return final, binErr
-		}
-		tracks := make([]int, 0, len(exports))
-		for _, e := range exports {
-			tracks = append(tracks, e.index)
-		}
-		if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(g.path, g.title, tracks, final)...); err != nil {
-			return final, err
+		if demuxEngineIsFFmpeg() {
+			items := make([]ffmpegDemuxItem, 0, len(exports))
+			for _, item := range exports {
+				items = append(items, ffmpegDemuxItem{Index: item.index, Codec: streamByIndex[item.index].Codec, Format: item.format, Path: item.path})
+			}
+			if err = ffmpegDemuxItems(ctx, tools.ffmpeg, g.path, g.title, final, items); err != nil {
+				return final, err
+			}
+		} else {
+			bin, binErr := eac3toExecutable(tools)
+			if binErr != nil {
+				return final, binErr
+			}
+			tracks := make([]int, 0, len(exports))
+			for _, e := range exports {
+				tracks = append(tracks, e.index)
+			}
+			if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(g.path, g.title, tracks, final)...); err != nil {
+				return final, err
+			}
 		}
 		if g.chapters {
 			if len(probe.Chapters) == 0 {

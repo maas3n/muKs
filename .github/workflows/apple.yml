@@ -73,9 +73,10 @@ jobs:
             '' \
             'This folder is not signed. The first launch needs a right-click and Open.' \
             '' \
-            'Scanning uses FFmpeg from Homebrew, and it must include the dvdvideo demuxer.' \
-            'eac3to has no macOS build, so remux and demux do not run unless you supply' \
-            'your own eac3to on PATH. bdinfo-rs is the bundled LGPL 5.0.0 binary.' \
+            'Scanning and demux use FFmpeg from Homebrew, and it must include the dvdvideo demuxer.' \
+            'Demux writes ffmpeg.log.txt in the demux folder.' \
+            'Remux stays on eac3to, which has no macOS build, so remux does not run.' \
+            'bdinfo-rs is the bundled LGPL 5.0.0 binary.' \
             'A Blu-ray folder or ISO gets the BDInfo report beside the source.' \
             '' \
             'iOS is not this app. iOS cannot launch eac3to, FFmpeg, or bdinfo-rs' \
