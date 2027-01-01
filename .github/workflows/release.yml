@@ -291,6 +291,12 @@ jobs:
           if (-not (Test-Path (Join-Path $eacStage 'eac3to.exe'))) { throw 'eac3to.exe missing from the unmodified package' }
           if (-not (Test-Path (Join-Path $eacStage 'license.txt'))) { throw 'eac3to license.txt missing; the package must stay complete' }
 
+          $bdStage = Join-Path $stage 'bdinfo'
+          python packaging/fetch_bdinfo.py --platform windows --dest $bdStage
+          if ($LASTEXITCODE -ne 0) { throw 'bdinfo-rs staging failed' }
+          if (-not (Test-Path (Join-Path $bdStage 'bdinfo-rs.exe'))) { throw 'bdinfo-rs.exe missing' }
+          if (-not (Test-Path (Join-Path $bdStage 'LICENSE'))) { throw 'bdinfo-rs LICENSE missing' }
+
           & (Join-Path $ffDest 'ffmpeg.exe') -hide_banner -demuxers | Select-String dvdvideo
           if ($LASTEXITCODE -ne 0) { throw 'Bundled FFmpeg self-check failed' }
           foreach ($name in @('ffmpeg.exe','ffprobe.exe')) {
@@ -313,7 +319,8 @@ jobs:
           Remove-Item $releaseZip,$internalZip -Force -ErrorAction SilentlyContinue
 
           $eacDest = Join-Path $stage 'muKsMaTTData\tools\eac3to'
-          New-Item -ItemType Directory -Force -Path $ffDest,$miDest,$eacDest | Out-Null
+          $bdDest = Join-Path $stage 'muKsMaTTData\tools\bdinfo'
+          New-Item -ItemType Directory -Force -Path $ffDest,$miDest,$eacDest,$bdDest | Out-Null
 
           Copy-Item .\muksmatt.exe (Join-Path $stage 'muKsMaTT-Portable.exe') -Force
           Copy-Item .\muksmatt-cli.exe (Join-Path $stage 'muksmatt-cli.exe') -Force
@@ -323,6 +330,7 @@ jobs:
           Copy-Item .\packaging\installer\bundled-tools\ffmpeg-2026-09-08\* $ffDest -Recurse -Force
           Copy-Item .\packaging\installer\bundled-tools\mediainfo-26.05\MediaInfo.exe $miDest -Force
           Copy-Item .\packaging\installer\bundled-tools\eac3to\* $eacDest -Recurse -Force
+          Copy-Item .\packaging\installer\bundled-tools\bdinfo\* $bdDest -Recurse -Force
           Copy-Item .\packaging\installer\bundled-tools\bluray-nav\* $stage -Recurse -Force
           if (-not (Test-Path (Join-Path $stage 'muksmatt-bluray-nav.exe'))) {
             throw 'Portable Windows Blu-ray navigator is missing'
@@ -345,7 +353,7 @@ jobs:
             "",
             "Extract this entire folder and run muKsMaTT-Portable.exe.",
             "The included muksmatt-cli.exe supports scan, metadata, remux, --batch, --streams, --title and --no-chapters.",
-            "No installer is required. FFmpeg, FFprobe, MediaInfo, and eac3to are included.",
+            "No installer is required. FFmpeg, FFprobe, MediaInfo, eac3to, and bdinfo-rs are included.",
             "",
             "Keep the folder together. Portable settings, logs, and bundled tools are stored under:",
             "  muKsMaTTData\"

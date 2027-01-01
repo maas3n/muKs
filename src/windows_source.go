@@ -506,6 +506,7 @@ type toolPaths struct {
 	ffprobe   string
 	mediainfo string
 	eac3to    string
+	bdinfo    string
 }
 
 func chooseWindowsDemux() {
