@@ -327,7 +327,7 @@ func showMetadata(ctx context.Context) error {
 			fmt.Fprintf(&b, "Subtitle %d: %s%s\r\n", subN, friendlyCodec(s.CodecName), suffix)
 		}
 	}
-	b.WriteString("\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\nChapters\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n")
+	b.WriteString("\r\n────────────────────────────────────────\r\nChapters\r\n────────────────────────────────────────\r\n")
 	if chapterErr != nil {
 		fmt.Fprintf(&b, "Chapter timestamps could not be displayed: %s\r\n", firstLine(chapterErr.Error()))
 		b.WriteString("FFmpeg will still attempt chapter handling during remux when Preserve chapters is enabled.\r\n")
@@ -345,7 +345,7 @@ func showMetadata(ctx context.Context) error {
 	}
 	target := mediaInfoTarget(src)
 	if target != "" && tools.mediainfo != "" {
-		b.WriteString("\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\nMediaInfo source details\r\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n")
+		b.WriteString("\r\n────────────────────────────────────────\r\nMediaInfo source details\r\n────────────────────────────────────────\r\n")
 		out, miErr := runHidden(ctx, tools.mediainfo, target)
 		if miErr != nil {
 			log.Printf("MediaInfo read failed for %q: %v", target, miErr)
