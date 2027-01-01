@@ -38,6 +38,12 @@ muKsMaTT keeps the established DVD and general-media workflows while adding **ex
 
 The Android port is the app in [`android/`](android/README.md), id `io.github.maas3n.muksmatt`, for Android 8.0+ and Chromebooks (arm64-v8a and x86_64). It remuxes and demuxes with the bundled LGPL FFmpeg and libdvdnav/libbluray engine. eac3to is not included, because there is no Android build of eac3to. A filesystem Blu-ray folder or ISO can still get a source BDInfo report from bundled bdinfo-rs. Building the APK needs the Android SDK, NDK, and `android/native/build-ffmpeg-android.sh`; that native build is what CI runs. This environment cannot assemble that APK.
 
+### macOS and iOS
+
+macOS uses the same Go app as Linux. GitHub Actions builds it on a Mac: [Apple workflow](.github/workflows/apple.yml). The artifact is an unsigned Apple Silicon GUI (`muksmatt`), the matching CLI, an Intel CLI, and bdinfo-rs 5.0.0. Scanning needs a local FFmpeg with the `dvdvideo` demuxer, such as Homebrew `ffmpeg`. muKsMaTT does not download the Linux FFmpeg build on a Mac.
+
+**eac3to has no macOS or iOS build.** Remux and demux on a Mac run only if an eac3to binary is already on `PATH`. iOS is not shipped. iOS cannot launch eac3to, FFmpeg, or bdinfo-rs as separate programs, which is how this program does the work. An iOS app would need those libraries linked into the process, the same kind of native port as Android, plus an Apple signing team. This environment cannot build or sign an IPA.
+
 ### Blu-ray — experimental DVD-independent path
 
 Blu-ray support on Windows and Linux is available in **REMUX/DEMUX**, **ADVANCED**, and the in-app **CLI** tab (as well as the packaged desktop CLI). Android/ChromeOS has a separate experimental native SAF remux implementation. The desktop Blu-ray reader follows a selected MPLS playlist using libbluray and supports direct stream extraction without a temporary MKV.

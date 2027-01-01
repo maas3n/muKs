@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package main
 
@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -107,6 +108,9 @@ func ensureTools(ctx context.Context, needMediaInfo bool, progress progressFunc)
 			progress(0, "System FFmpeg is compatible; MediaInfo is not installed (optional).")
 		}
 		return tools, nil
+	}
+	if runtime.GOOS == "darwin" {
+		return toolPaths{}, errors.New("macOS needs FFmpeg with the dvdvideo demuxer on PATH, such as Homebrew ffmpeg. muKsMaTT does not install the Linux FFmpeg build on macOS, and eac3to has no macOS build")
 	}
 	progress(0, "System FFmpeg missing or incompatible; preparing muKsMaTT-managed FFmpeg…")
 	root, err := cacheRoot()

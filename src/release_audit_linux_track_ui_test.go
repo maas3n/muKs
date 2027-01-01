@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package main
 
@@ -14,7 +14,7 @@ import (
 // from silently reverting the track selector to a detached top-level window or
 // rendering metadata with Fyne's low-contrast disabled-entry foreground.
 func TestLinuxReleaseKeepsModalTrackSelector(t *testing.T) {
-	b, err := os.ReadFile("main_linux.go")
+	b, err := os.ReadFile("main_posix.go")
 	if err != nil {
 		t.Fatal(err)
 	}

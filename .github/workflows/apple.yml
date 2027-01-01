@@ -1,0 +1,93 @@
+name: Apple
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - '.github/workflows/apple.yml'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.1'
+          cache: false
+
+      - name: Install FFmpeg
+        run: brew install ffmpeg pkg-config
+
+      - name: Test the macOS CLI
+        working-directory: src
+        run: go test -tags cli -count=1 -timeout 10m
+
+      - name: Build the macOS app and CLI
+        working-directory: src
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=1 go build -trimpath -o "$RUNNER_TEMP/muksmatt" .
+          CGO_ENABLED=1 go build -tags cli -trimpath -o "$RUNNER_TEMP/muksmatt-cli" .
+          CGO_ENABLED=0 GOARCH=amd64 go build -tags cli -trimpath -o "$RUNNER_TEMP/muksmatt-cli-amd64" .
+
+      - name: Build bdinfo-rs for this Mac
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          source "$HOME/.cargo/env"
+          git clone --depth 1 --branch v5.0.0 https://github.com/agentjp/bdinfo-rs.git "$RUNNER_TEMP/bdinfo-rs"
+          if [[ -f "$RUNNER_TEMP/bdinfo-rs/rust-toolchain.toml" ]]; then
+            mv "$RUNNER_TEMP/bdinfo-rs/rust-toolchain.toml" "$RUNNER_TEMP/bdinfo-rs/rust-toolchain.toml.off"
+          fi
+          cargo build --manifest-path "$RUNNER_TEMP/bdinfo-rs/Cargo.toml" --release -p bdinfo-rs
+          cp "$RUNNER_TEMP/bdinfo-rs/target/release/bdinfo-rs" "$RUNNER_TEMP/bdinfo-rs-bin"
+          cp "$RUNNER_TEMP/bdinfo-rs/LICENSE" "$RUNNER_TEMP/bdinfo-LICENSE"
+
+      - name: Pack the macOS folder
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/muKsMaTT-macos"
+          mkdir -p "$stage"
+          cp "$RUNNER_TEMP/muksmatt" "$RUNNER_TEMP/muksmatt-cli" "$RUNNER_TEMP/muksmatt-cli-amd64" "$stage/"
+          cp "$RUNNER_TEMP/bdinfo-rs-bin" "$stage/bdinfo-rs"
+          cp "$RUNNER_TEMP/bdinfo-LICENSE" "$stage/bdinfo-rs-LICENSE"
+          chmod 755 "$stage/muksmatt" "$stage/muksmatt-cli" "$stage/muksmatt-cli-amd64" "$stage/bdinfo-rs"
+          cat > "$stage/README.txt" <<'EOF'
+muKsMaTT for macOS
+
+muksmatt is the Apple Silicon GUI. muksmatt-cli is the Apple Silicon CLI.
+muksmatt-cli-amd64 is the Intel CLI only.
+
+This folder is not signed. The first launch needs a right-click and Open,
+or: xattr -dr com.apple.quarantine .
+
+Scanning uses FFmpeg from Homebrew, and it must include the dvdvideo demuxer.
+eac3to has no macOS build, so remux and demux do not run unless you supply
+your own eac3to on PATH. bdinfo-rs is the bundled LGPL 5.0.0 binary. Put it
+next to muksmatt. A Blu-ray folder or ISO gets BDINFO.<label>.txt beside the
+source, not beside the output.
+
+iOS is not this app. iOS cannot launch eac3to, FFmpeg, or bdinfo-rs as
+separate programs, and there is no eac3to for iOS.
+EOF
+          ditto -c -k --keepParent "$stage" "$RUNNER_TEMP/muKsMaTT-macos.zip"
+
+      - name: Upload macOS folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: muKsMaTT-macos
+          path: ${{ runner.temp }}/muKsMaTT-macos.zip
+          if-no-files-found: error

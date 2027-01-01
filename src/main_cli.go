@@ -1,4 +1,4 @@
-//go:build (linux || windows) && cli
+//go:build (linux || darwin || windows) && cli
 
 package main
 

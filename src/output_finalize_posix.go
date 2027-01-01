@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package main
 
@@ -12,9 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-var renameOutputNoReplace = func(partial, final string) error {
-	return unix.Renameat2(unix.AT_FDCWD, partial, unix.AT_FDCWD, final, unix.RENAME_NOREPLACE)
-}
+var renameOutputNoReplace = renameNoReplace
 
 var linkOutputNoReplace = os.Link
 

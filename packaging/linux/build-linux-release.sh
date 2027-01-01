@@ -135,7 +135,7 @@ LIBDVDCSS_PREFIX="$LIBDVDCSS_PREFIX" LIBDVDCSS_WORK="$LIBDVDCSS_WORK" \
 test -e "$LIBDVDCSS_PREFIX/lib/libdvdcss.so.2" || { echo "Pinned libdvdcss runtime is missing" >&2; exit 1; }
 
 # The portable archive carries the same private runtime beside the muKsMaTT
-# binaries. src/dvd_css_linux.go exposes that directory only to child media tools.
+# binaries. src/dvd_css_posix.go exposes that directory only to child media tools.
 cp -a "$LIBDVDCSS_PREFIX"/lib/libdvdcss.so* "$PORTABLE/"
 mkdir -p "$PORTABLE/licenses/libdvdcss"
 cp "$LIBDVDCSS_PREFIX/share/muksmatt/libdvdcss/COPYING" "$PORTABLE/licenses/libdvdcss/"

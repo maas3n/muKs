@@ -1,4 +1,4 @@
-//go:build linux && !cli
+//go:build (linux || darwin) && !cli
 
 package main
 
