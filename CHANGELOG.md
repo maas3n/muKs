@@ -8,6 +8,7 @@ muKsMaTT version numbers on `main` are the product version. Historical MattRip a
 - One product version: **0.0.4**. The Go module is `github.com/maas3n/muKs`. User-facing binaries stay `muksmatt` (GUI) and `muksmatt-cli` (CLI).
 - Remux and demux always write `eac3to.log.txt` beside the MKV or inside the demux folder.
 - Blu-ray remux and demux write `BDINFO.<volume label>.txt` for the source disc, beside the BDMV folder or ISO, using bundled bdinfo-rs 5.0.0. The report is not placed with the output. An encrypted disc gets `BDINFO.txt` beside the source instead of a measured report.
+- Android/ChromeOS remains the app in `android/` (`io.github.maas3n.muksmatt`). It keeps the native FFmpeg remux engine because eac3to has no Android build. A filesystem Blu-ray source can write its BDInfo report beside the source with bundled bdinfo-rs.
 - macOS builds the Linux Go app. The Apple workflow uploads an unsigned Apple Silicon GUI and CLI, an Intel CLI, and bdinfo-rs. eac3to has no macOS build. iOS is not included because iOS cannot run those external tools.
 - The Windows About text no longer claims a native IFO chapter parser. Chapters come from FFmpeg `dvdvideo` with libdvdread/libdvdnav.
 - Source drops `tmp/port_android_libdvd_plan.py` and the base64 Android debug blobs.
