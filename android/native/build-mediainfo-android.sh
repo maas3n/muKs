@@ -28,7 +28,8 @@ for abi in arm64-v8a x86_64; do
   cmake -S "$root/mediainfo" -B "$work/build-$abi" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static \
-    -DCMAKE_BUILD_TYPE=Release -DMEDIAINFO_SOURCE="$work/MediaInfoLib"
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+    -DMEDIAINFO_SOURCE="$work/MediaInfoLib"
   cmake --build "$work/build-$abi" --parallel 2
   cp "$work/build-$abi/libmediainfo_jni.so" "$root/../app/src/main/jniLibs/$abi/"
 done

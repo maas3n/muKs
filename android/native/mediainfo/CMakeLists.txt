@@ -6,6 +6,9 @@ set(BUILD_ZENLIB ON CACHE BOOL "" FORCE)
 set(BUILD_ZLIB OFF CACHE BOOL "" FORCE)
 set(CMAKE_DISABLE_FIND_PACKAGE_CURL ON)
 set(CMAKE_DISABLE_FIND_PACKAGE_TinyXML ON)
+# GitHub's current CMake scans the host libstdc++ module when MediaInfo
+# selects C++26. The NDK build does not use C++ modules.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF CACHE BOOL "" FORCE)
 add_subdirectory("${MEDIAINFO_SOURCE}/Project/CMake" mediainfo)
 add_library(mediainfo_jni SHARED mediainfo_jni.cpp)
 target_include_directories(mediainfo_jni PRIVATE "${MEDIAINFO_SOURCE}/Source" "${MEDIAINFO_SOURCE}/../ZenLib/Source")
