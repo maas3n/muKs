@@ -180,7 +180,7 @@ func demuxMerger(ctx context.Context, tools toolPaths, selected []mergerStream, 
 		for _, e := range exports {
 			tracks = append(tracks, e.index)
 		}
-		if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(g.path, g.title, tracks)...); err != nil {
+		if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(g.path, g.title, tracks, final)...); err != nil {
 			return final, err
 		}
 		if g.chapters {

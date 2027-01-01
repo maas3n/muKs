@@ -197,7 +197,7 @@ func demuxTab(ctx context.Context, tools toolPaths, source string, title int, ou
 	if isMKVSource(source) {
 		titleForTool = 0
 	}
-	if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(source, titleForTool, indexes)...); err != nil {
+	if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(source, titleForTool, indexes, final)...); err != nil {
 		return final, err
 	}
 	if chapters && len(probe.Chapters) > 0 {

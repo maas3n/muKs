@@ -118,7 +118,7 @@ func TestRemuxFailureCleansOwnedPartial(t *testing.T) {
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	if len(entries) != 0 {
+	if len(entries) != 1 || entries[0].Name() != "eac3to.log.txt" {
 		t.Fatalf("failed remux left output: %v", entries)
 	}
 }
@@ -147,7 +147,7 @@ func TestRemuxCancellationCleansOwnedPartial(t *testing.T) {
 	if readErr != nil {
 		t.Fatal(readErr)
 	}
-	if len(entries) != 0 {
+	if len(entries) != 1 || entries[0].Name() != "eac3to.log.txt" {
 		t.Fatalf("cancelled output remains: %v", entries)
 	}
 }

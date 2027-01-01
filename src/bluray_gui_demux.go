@@ -136,7 +136,7 @@ func guiBlurayDemuxWithVideoMode(ctx context.Context, path string, playlistID in
 			tracks = append(tracks, item.stream.Index)
 		}
 	}
-	if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(input, 0, tracks)...); err != nil {
+	if _, err = runEac3to(ctx, bin, final, eac3toDemuxArgs(input, 0, tracks, final)...); err != nil {
 		return final, fmt.Errorf("eac3to Blu-ray demux failed: %w", err)
 	}
 	if chapters && len(playlist.Chapters) > 0 {
