@@ -168,7 +168,7 @@ func cliSelectedBlurayPlaylist(ctx context.Context, raw, requested string) (blur
 
 func blurayCLIInventory(playlist blurayPlaylist, streams []blurayStream) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Blu-ray playlist %05d \u2014 %s \u2014 %d chapters\n", playlist.Number, playlist.Duration(), len(playlist.Chapters))
+	fmt.Fprintf(&b, "Blu-ray playlist %05d — %s — %d chapters\n", playlist.Number, playlist.Duration(), len(playlist.Chapters))
 	fmt.Fprintf(&b, "%-6s %-9s %-12s %-8s %-23s %s\n", "INDEX", "TYPE", "PID", "LANG", "CODEC", "TITLE")
 	for _, s := range streams {
 		pid := "-"
