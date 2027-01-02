@@ -76,7 +76,7 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
-          update: true
+          update: false
           install: >-
             coreutils
             curl
@@ -88,8 +88,15 @@ jobs:
             mingw-w64-x86_64-ninja
             mingw-w64-x86_64-pkgconf
             mingw-w64-x86_64-binutils
-            mingw-w64-x86_64-libbluray
-            mingw-w64-x86_64-libaacs
+
+      - name: Install MinGW Blu-ray libraries
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          pacman -Sy --noconfirm
+          pacman -S --noconfirm --needed \
+            mingw-w64-x86_64-libbluray \
+            mingw-w64-x86_64-libaacs \
             mingw-w64-x86_64-libbdplus
 
       - name: Build pinned Windows libdvdcss runtime
@@ -381,7 +388,9 @@ jobs:
           if ! command -v cargo >/dev/null; then
             curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
           fi
-          source "$HOME/.cargo/env"
+          if [[ -f "$HOME/.cargo/env" ]]; then
+            source "$HOME/.cargo/env"
+          fi
           git clone --depth 1 --branch v5.0.0 https://github.com/agentjp/bdinfo-rs.git "$RUNNER_TEMP/bdinfo-rs"
           if [[ -f "$RUNNER_TEMP/bdinfo-rs/rust-toolchain.toml" ]]; then
             mv "$RUNNER_TEMP/bdinfo-rs/rust-toolchain.toml" "$RUNNER_TEMP/bdinfo-rs/rust-toolchain.toml.off"

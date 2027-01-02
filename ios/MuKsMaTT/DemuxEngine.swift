@@ -68,7 +68,7 @@ final class DemuxModel: ObservableObject {
 
     private func run(remux: Bool) {
         guard !sourcePath.isEmpty, !busy else { return }
-        let indexes = streams.map(\.index).filter { selected.contains($0) }
+        let indexes: [Int32] = streams.map(\.index).filter { selected.contains($0) }.map(Int32.init)
         if indexes.isEmpty {
             status = "Select at least one stream."
             return
