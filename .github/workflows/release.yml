@@ -320,6 +320,8 @@ jobs:
 
           $eacDest = Join-Path $stage 'muKsMaTTData\tools\eac3to'
           $bdDest = Join-Path $stage 'muKsMaTTData\tools\bdinfo'
+          $ffDest = Join-Path $stage 'ffmpeg-2026-09-08'
+          $miDest = Join-Path $stage 'mediainfo-26.05'
           New-Item -ItemType Directory -Force -Path $ffDest,$miDest,$eacDest,$bdDest | Out-Null
 
           Copy-Item .\muksmatt.exe (Join-Path $stage 'muKsMaTT-Portable.exe') -Force

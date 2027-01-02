@@ -229,6 +229,8 @@ jobs:
 
           $eacDest = Join-Path $stage 'muKsMaTTData\tools\eac3to'
           $bdDest = Join-Path $stage 'muKsMaTTData\tools\bdinfo'
+          $ffDest = Join-Path $stage 'ffmpeg-2026-09-08'
+          $miDest = Join-Path $stage 'mediainfo-26.05'
           New-Item -ItemType Directory -Force -Path $ffDest,$miDest,$eacDest,$bdDest | Out-Null
 
           Copy-Item .\muksmatt.exe (Join-Path $stage 'muKsMaTT-Portable.exe') -Force
@@ -527,6 +529,28 @@ jobs:
           stage="$RUNNER_TEMP/upload"
           mkdir -p "$stage"
           find assets -type f -size +0c -exec cp -n {} "$stage/" \;
+          missing=0
+          for required in \
+            muKsMaTT-0.0.4-Linux-amd64.deb \
+            muKsMaTT-0.0.4-Linux-amd64.tar.gz \
+            muKsMaTT-0.0.4-Linux-amd64Standalone \
+            muKsMaTT-0.0.4-Windows-Setup.exe \
+            muKsMaTT-0.0.4-Windows-All-in-One.exe \
+            muKsMaTT-0.0.4-Windows-Portable.zip \
+            muKsMaTT-0.0.4-Android.apk \
+            muKsMaTT-0.0.4-macOS.zip \
+            muKsMaTT-0.0.4-iOS-unsigned.ipa
+          do
+            if [[ ! -s "$stage/$required" ]]; then
+              echo "Missing release file: $required" >&2
+              missing=1
+            fi
+          done
+          if [[ "$missing" -ne 0 ]]; then
+            echo "Refusing to mark the release complete while a platform is missing." >&2
+            find "$stage" -type f -printf '%s %f\n' | sort >&2
+            exit 1
+          fi
           notes="$RUNNER_TEMP/notes.md"
           cat > "$notes" << 'EOF'
           muKsMaTT 0.0.4 public prerelease.
@@ -538,8 +562,6 @@ jobs:
           - macOS: unsigned Apple Silicon folder. Right-click the app and choose Open the first time.
           - Android: installable APK signed with a one-off key for this prerelease. A later build signed with a saved key will not upgrade over it. Uninstall first.
           - iPhone: unsigned IPA. Sign it with your own Apple ID. There is no DVD drive.
-
-          A platform is missing from this release only if its build failed.
           EOF
           if gh release view v0.0.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload v0.0.4 --repo "$GITHUB_REPOSITORY" --clobber "$stage"/*
