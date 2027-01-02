@@ -61,8 +61,8 @@ def bundle(payload):
     payload = Path(payload)
     libs = payload / "lib"
     notices = payload / "licenses"
-    libs.mkdir()
-    notices.mkdir()
+    libs.mkdir(exist_ok=True)
+    notices.mkdir(exist_ok=True)
     cache = {}
     for name, path in re.findall(r"^\s*(\S+) \(libc6,x86-64[^)]*\) => (/\S+)", run("ldconfig", "-p"), re.MULTILINE):
         cache.setdefault(name, path)

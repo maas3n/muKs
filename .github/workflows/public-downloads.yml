@@ -72,10 +72,10 @@ jobs:
           go-version: '1.27.1'
           cache: false
 
-      - name: Set up MSYS2 MinGW64 for libdvdcss
+      - name: Set up MSYS2 UCRT64 for libdvdcss
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: false
           install: >-
             coreutils
@@ -83,21 +83,14 @@ jobs:
             file
             tar
             xz
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-meson
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-pkgconf
-            mingw-w64-x86_64-binutils
-
-      - name: Install MinGW Blu-ray libraries
-        shell: msys2 {0}
-        run: |
-          set -euo pipefail
-          pacman -Sy --noconfirm
-          pacman -S --noconfirm --needed \
-            mingw-w64-x86_64-libbluray \
-            mingw-w64-x86_64-libaacs \
-            mingw-w64-x86_64-libbdplus
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-meson
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-binutils
+            mingw-w64-ucrt-x86_64-libbluray
+            mingw-w64-ucrt-x86_64-libaacs
+            mingw-w64-ucrt-x86_64-libbdplus
 
       - name: Build pinned Windows libdvdcss runtime
         shell: msys2 {0}
@@ -119,8 +112,8 @@ jobs:
           cc -O2 -Wall -Wextra -Werror -o "$nav" tools/bluray/bluray_nav.c $(pkg-config --cflags --libs libbluray)
           test "$("$nav" --version)" = "MUKSMATT_BD_NAV_1"
           echo "nav_exe=$(cygpath -w "$nav")" >> "$GITHUB_OUTPUT"
-          echo "mingw_bin=$(cygpath -w /mingw64/bin)" >> "$GITHUB_OUTPUT"
-          echo "objdump=$(cygpath -w /mingw64/bin/objdump.exe)" >> "$GITHUB_OUTPUT"
+          echo "mingw_bin=$(cygpath -w /ucrt64/bin)" >> "$GITHUB_OUTPUT"
+          echo "objdump=$(cygpath -w /ucrt64/bin/objdump.exe)" >> "$GITHUB_OUTPUT"
 
       - name: Test and build Windows GUI
         shell: pwsh
