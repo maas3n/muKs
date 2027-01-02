@@ -63,7 +63,7 @@ jobs:
           cp "$RUNNER_TEMP/bdinfo-rs/LICENSE" "$RUNNER_TEMP/bdinfo-LICENSE"
 
       - name: Bundle third-party tools
-        timeout-minutes: 120
+        timeout-minutes: 45
         run: |
           set -euo pipefail
           stage="$RUNNER_TEMP/muKsMaTT-macos"

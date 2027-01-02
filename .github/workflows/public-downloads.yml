@@ -394,7 +394,7 @@ jobs:
           cp "$RUNNER_TEMP/bdinfo-rs/target/release/bdinfo-rs" "$RUNNER_TEMP/bdinfo-rs-bin"
           cp "$RUNNER_TEMP/bdinfo-rs/LICENSE" "$RUNNER_TEMP/bdinfo-LICENSE"
       - name: Bundle third-party tools
-        timeout-minutes: 120
+        timeout-minutes: 45
         run: bash packaging/macos/bundle-third-party.sh "$RUNNER_TEMP/muKsMaTT-macos"
       - name: Pack the macOS folder
         run: |

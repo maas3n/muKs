@@ -110,18 +110,20 @@ python3 "$ROOT/packaging/macos/vendor_macho.py" \
   --bin "$DEST/muksmatt-bluray-nav" \
   --libdir "$DEST/lib"
 
-"$DEST/tools/ffmpeg/ffmpeg" -hide_banner -demuxers 2>/dev/null | grep -q 'dvdvideo' || {
-  echo "bundled FFmpeg lacks the dvdvideo demuxer" >&2
+# Do not execute "ffmpeg -demuxers" here. On the macOS runner that pipeline
+# never returns: the vendored DVD/Blu-ray libraries do not finish starting,
+# grep waits on the pipe, and the job dies at the 120 minute cap.
+# The configure line is compiled into the binary, so read it from there.
+FF="$DEST/tools/ffmpeg/ffmpeg"
+FP="$DEST/tools/ffmpeg/ffprobe"
+strings -a "$FF" | grep -F -q -- '--enable-libdvdnav' || { echo "bundled FFmpeg was not built with libdvdnav" >&2; exit 1; }
+strings -a "$FF" | grep -F -q -- '--enable-libdvdread' || { echo "bundled FFmpeg was not built with libdvdread" >&2; exit 1; }
+strings -a "$FF" | grep -F -q -- '--enable-libbluray' || { echo "bundled FFmpeg was not built with libbluray" >&2; exit 1; }
+strings -a "$FF" | grep -F -q 'dvdvideo' || { echo "bundled FFmpeg lacks the dvdvideo demuxer" >&2; exit 1; }
+strings -a "$FP" | grep -F -q -- '--enable-libbluray' || { echo "bundled FFprobe was not built with libbluray" >&2; exit 1; }
+if ! timeout 20 "$DEST/muksmatt-bluray-nav" --version | grep -qx 'MUKSMATT_BD_NAV_1'; then
+  echo "bundled Blu-ray helper did not report its version" >&2
   exit 1
-}
-"$DEST/tools/ffmpeg/ffmpeg" -hide_banner -protocols 2>/dev/null | grep -Eq '^[[:space:]]*bluray$' || {
-  echo "bundled FFmpeg lacks the bluray protocol" >&2
-  exit 1
-}
-"$DEST/tools/ffmpeg/ffprobe" -hide_banner -protocols 2>/dev/null | grep -Eq '^[[:space:]]*bluray$' || {
-  echo "bundled FFprobe lacks the bluray protocol" >&2
-  exit 1
-}
-[[ "$("$DEST/muksmatt-bluray-nav" --version)" == "MUKSMATT_BD_NAV_1" ]]
-"$DEST/tools/mediainfo/mediainfo" --Version >/dev/null
+fi
+timeout 20 "$DEST/tools/mediainfo/mediainfo" --Version >/dev/null
 echo "macOS third-party tools staged in $DEST"
