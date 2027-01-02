@@ -1,0 +1,546 @@
+name: Public downloads
+
+# Publishes the installable 0.0.4 packages. This does not use the Unified
+# release switch or the Play signing key. Android is signed with a one-off
+# key created in this run, so a later Play-signed build will not upgrade it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FFMPEG_VERSION: '9.0.1'
+  ANDROID_NDK_VERSION: '30.0.16248370'
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Install Linux build prerequisites
+        run: |
+          sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc g++ cmake meson ninja-build curl xz-utils file \
+            libgl1-mesa-dev libgl1-mesa-dri libglx-mesa0 libegl-mesa0 xvfb xorg-dev libwayland-dev libxkbcommon-dev libbluray-dev libaacs0 libbdplus0 libudfread0 pkg-config
+          sudo apt-get upgrade -y
+      - name: Build Linux release payload
+        run: |
+          set -euo pipefail
+          bash packaging/linux/build-linux-release.sh 0.0.4
+          bash packaging/linux/build-linux-standalone.sh 0.0.4
+      - name: Validate Linux packages
+        run: |
+          set -euo pipefail
+          deb="dist/linux-release/muKsMaTT-0.0.4-Linux-amd64.deb"
+          standalone="dist/linux-release/muKsMaTT-0.0.4-Linux-amd64Standalone"
+          dpkg-deb --info "$deb"
+          tmp="$(mktemp -d)"
+          dpkg-deb --extract "$deb" "$tmp"
+          test -x "$tmp/usr/bin/muksmatt"
+          test -x "$tmp/usr/bin/muksmatt-cli"
+          test -x "$tmp/usr/lib/muksmatt/eac3to_4.02_linux_test/eac3to"
+          test -x "$tmp/usr/lib/muksmatt/bdinfo/bdinfo-rs"
+          test -x "$standalone"
+          file "$standalone" | grep -E 'ELF 64-bit.*x86-64'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-linux
+          if-no-files-found: error
+          path: |
+            dist/linux-release/*.deb
+            dist/linux-release/*.tar.gz
+            dist/linux-release/*Standalone
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.27.1
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.1'
+          cache: false
+
+      - name: Set up MSYS2 MinGW64 for libdvdcss
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            coreutils
+            curl
+            file
+            tar
+            xz
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-meson
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-pkgconf
+            mingw-w64-x86_64-binutils
+            mingw-w64-x86_64-libbluray
+            mingw-w64-x86_64-libaacs
+            mingw-w64-x86_64-libbdplus
+
+      - name: Build pinned Windows libdvdcss runtime
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          prefix="$(cygpath -u "$RUNNER_TEMP")/muksmatt-libdvdcss"
+          work="$(cygpath -u "$RUNNER_TEMP")/muksmatt-libdvdcss-work"
+          LIBDVDCSS_PREFIX="$prefix" LIBDVDCSS_WORK="$work" bash scripts/build-libdvdcss.sh
+          dll="$(find "$prefix" -type f -iname 'libdvdcss*.dll' -print -quit)"
+          test -n "$dll"
+          file "$dll"
+
+      - name: Build Windows native Blu-ray navigator
+        id: bluray_nav
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          nav="$(cygpath -u "$RUNNER_TEMP")/muksmatt-bluray-nav.exe"
+          cc -O2 -Wall -Wextra -Werror -o "$nav" tools/bluray/bluray_nav.c $(pkg-config --cflags --libs libbluray)
+          test "$("$nav" --version)" = "MUKSMATT_BD_NAV_1"
+          echo "nav_exe=$(cygpath -w "$nav")" >> "$GITHUB_OUTPUT"
+          echo "mingw_bin=$(cygpath -w /mingw64/bin)" >> "$GITHUB_OUTPUT"
+          echo "objdump=$(cygpath -w /mingw64/bin/objdump.exe)" >> "$GITHUB_OUTPUT"
+
+      - name: Test and build Windows GUI
+        shell: pwsh
+        working-directory: src
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:MATTRIP_VERSION = '0.0.4'
+          go test ./...
+          go vet ./...
+          .\build.ps1
+
+      - name: Prepare pinned bundled runtime tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $miVersion = '26.05'
+          $miAsset = 'MediaInfo_CLI_26.05_Windows_x64.zip'
+          $miSha = 'f7f80620ce6d14f4995f0de6f98e3ef18ad29496db01899571152ee3311229f9'
+          $work = Join-Path $env:RUNNER_TEMP 'muksmatt-bundled-tools'
+          $stage = Join-Path $PWD 'packaging\installer\bundled-tools'
+          Remove-Item $work,$stage -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $work,$stage | Out-Null
+          $blurayDest = Join-Path $stage 'bluray-nav'
+          python packaging/windows/stage-bluray-windows.py --helper '${{ steps.bluray_nav.outputs.nav_exe }}' --mingw-bin '${{ steps.bluray_nav.outputs.mingw_bin }}' --objdump '${{ steps.bluray_nav.outputs.objdump }}' --dest $blurayDest
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Blu-ray runtime staging failed' }
+          & (Join-Path $blurayDest 'muksmatt-bluray-nav.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw 'Staged native Blu-ray navigator failed' }
+
+
+          function Assert-Sha([string]$Path,[string]$Expected) {
+            $got = (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant()
+            if ($got -ne $Expected.ToLowerInvariant()) {
+              throw "SHA-256 mismatch for $Path`nExpected: $Expected`nActual:   $got"
+            }
+          }
+
+          # The daily upstream archive has expired. Recover the exact runtime
+          # from our immutable, checksum-verified portable release.
+          $ffArchive = Join-Path $work 'MattMux-1.4.13-Windows-Portable.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/maas3n/MattMux/releases/download/v1.4.13/MattMux-1.4.13-Windows-Portable.zip' -OutFile $ffArchive
+          Assert-Sha $ffArchive '9a8127fb60684e86a3550d30a9f74ad9494a654218ad671d4c4527b0503d6bc9'
+          $ffExtract = Join-Path $work 'ffmpeg'
+          Expand-Archive -LiteralPath $ffArchive -DestinationPath $ffExtract -Force
+          $ffmpeg = Get-ChildItem $ffExtract -Filter ffmpeg.exe -File -Recurse | Select-Object -First 1
+          if ($null -eq $ffmpeg) { throw 'ffmpeg.exe missing from verified archive' }
+          $ffBin = $ffmpeg.Directory.FullName
+          if (-not (Test-Path (Join-Path $ffBin 'ffprobe.exe'))) { throw 'ffprobe.exe missing from verified archive' }
+          $ffDest = Join-Path $stage 'ffmpeg-2026-09-08'
+          New-Item -ItemType Directory -Force -Path $ffDest | Out-Null
+          Copy-Item (Join-Path $ffBin '*') $ffDest -Force
+          # Static FFmpeg/libbluray loads AACS and BD+ libraries dynamically.
+          # Keep them beside private FFmpeg, never in system directories.
+          Get-ChildItem $blurayDest -Filter '*.dll' -File | ForEach-Object {
+            Copy-Item $_.FullName $ffDest -Force
+          }
+
+
+          $cssRoot = Join-Path $env:RUNNER_TEMP 'muksmatt-libdvdcss'
+          $cssDll = Get-ChildItem $cssRoot -Filter 'libdvdcss*.dll' -File -Recurse | Select-Object -First 1
+          if ($null -eq $cssDll) { throw 'libdvdcss DLL missing from pinned build' }
+          Copy-Item $cssDll.FullName (Join-Path $ffDest 'libdvdcss-2.dll') -Force
+          $cssNoticeRoot = Join-Path $cssRoot 'share\muksmatt\libdvdcss'
+          $cssLicenseDir = Join-Path $ffDest 'licenses\libdvdcss'
+          New-Item -ItemType Directory -Force -Path $cssLicenseDir | Out-Null
+          Copy-Item (Join-Path $cssNoticeRoot 'COPYING') $cssLicenseDir -Force
+          Copy-Item (Join-Path $cssNoticeRoot 'BUILD-INFO.txt') $cssLicenseDir -Force
+          Copy-Item (Join-Path $cssNoticeRoot 'libdvdcss-1.6.0-source.tar.xz') $cssLicenseDir -Force
+          if (-not (Test-Path (Join-Path $ffDest 'libdvdcss-2.dll'))) { throw 'libdvdcss runtime was not staged beside FFmpeg' }
+
+          $miArchive = Join-Path $work $miAsset
+          Invoke-WebRequest -UseBasicParsing -Uri "https://mediaarea.net/download/binary/mediainfo/$miVersion/$miAsset" -OutFile $miArchive
+          Assert-Sha $miArchive $miSha
+          $miExtract = Join-Path $work 'mediainfo'
+          Expand-Archive -LiteralPath $miArchive -DestinationPath $miExtract -Force
+          $miExe = Get-ChildItem $miExtract -Filter MediaInfo.exe -File -Recurse | Select-Object -First 1
+          if ($null -eq $miExe) { throw 'MediaInfo.exe missing from verified archive' }
+          $miDest = Join-Path $stage 'mediainfo-26.05'
+          New-Item -ItemType Directory -Force -Path $miDest | Out-Null
+          Copy-Item $miExe.FullName (Join-Path $miDest 'MediaInfo.exe') -Force
+
+          $eacStage = Join-Path $stage 'eac3to'
+          python packaging/fetch_eac3to.py --platform windows --dest $eacStage
+          if ($LASTEXITCODE -ne 0) { throw 'eac3to staging failed' }
+          if (-not (Test-Path (Join-Path $eacStage 'eac3to.exe'))) { throw 'eac3to.exe missing from the unmodified package' }
+          if (-not (Test-Path (Join-Path $eacStage 'license.txt'))) { throw 'eac3to license.txt missing; the package must stay complete' }
+
+          $bdStage = Join-Path $stage 'bdinfo'
+          python packaging/fetch_bdinfo.py --platform windows --dest $bdStage
+          if ($LASTEXITCODE -ne 0) { throw 'bdinfo-rs staging failed' }
+          if (-not (Test-Path (Join-Path $bdStage 'bdinfo-rs.exe'))) { throw 'bdinfo-rs.exe missing' }
+          if (-not (Test-Path (Join-Path $bdStage 'LICENSE'))) { throw 'bdinfo-rs LICENSE missing' }
+
+          & (Join-Path $ffDest 'ffmpeg.exe') -hide_banner -demuxers | Select-String dvdvideo
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled FFmpeg self-check failed' }
+          foreach ($name in @('ffmpeg.exe','ffprobe.exe')) {
+            $protocols = & (Join-Path $ffDest $name) -hide_banner -protocols 2>&1
+            if ($LASTEXITCODE -ne 0 -or -not ($protocols | Where-Object { $_.Trim() -eq 'bluray' })) {
+              throw "Bundled $name lacks required libbluray protocol"
+            }
+          }
+
+      - name: Build Windows portable package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '0.0.4'
+          New-Item -ItemType Directory -Force -Path .\dist | Out-Null
+          $stage = Join-Path $PWD "dist\muKsMaTT-$version-Windows-Portable"
+          $releaseZip = Join-Path $PWD "dist\muKsMaTT-$version-Windows-Portable.zip"
+          $internalZip = Join-Path $PWD "dist\muKsMaTT-$version-Portable.zip"
+          Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item $releaseZip,$internalZip -Force -ErrorAction SilentlyContinue
+
+          $eacDest = Join-Path $stage 'muKsMaTTData\tools\eac3to'
+          $bdDest = Join-Path $stage 'muKsMaTTData\tools\bdinfo'
+          New-Item -ItemType Directory -Force -Path $ffDest,$miDest,$eacDest,$bdDest | Out-Null
+
+          Copy-Item .\muksmatt.exe (Join-Path $stage 'muKsMaTT-Portable.exe') -Force
+          Copy-Item .\muksmatt-cli.exe (Join-Path $stage 'muksmatt-cli.exe') -Force
+          Copy-Item .\src\muksmatt.exe.manifest (Join-Path $stage 'muKsMaTT-Portable.exe.manifest') -Force
+          Copy-Item .\src\muksmatt.ico (Join-Path $stage 'muksmatt.ico') -Force
+          Copy-Item .\THIRD_PARTY.md (Join-Path $stage 'THIRD_PARTY.md') -Force
+          Copy-Item .\packaging\installer\bundled-tools\ffmpeg-2026-09-08\* $ffDest -Recurse -Force
+          Copy-Item .\packaging\installer\bundled-tools\mediainfo-26.05\MediaInfo.exe $miDest -Force
+          Copy-Item .\packaging\installer\bundled-tools\eac3to\* $eacDest -Recurse -Force
+          Copy-Item .\packaging\installer\bundled-tools\bdinfo\* $bdDest -Recurse -Force
+          Copy-Item .\packaging\installer\bundled-tools\bluray-nav\* $stage -Recurse -Force
+          if (-not (Test-Path (Join-Path $stage 'muksmatt-bluray-nav.exe'))) {
+            throw 'Portable Windows Blu-ray navigator is missing'
+          }
+
+          foreach ($required in @(
+            (Join-Path $ffDest 'libdvdcss-2.dll'),
+            (Join-Path $ffDest 'licenses\libdvdcss\COPYING'),
+            (Join-Path $ffDest 'licenses\libdvdcss\BUILD-INFO.txt'),
+            (Join-Path $ffDest 'licenses\libdvdcss\libdvdcss-1.6.0-source.tar.xz')
+          )) {
+            if (-not (Test-Path -LiteralPath $required)) {
+              throw "Portable CSS runtime provenance is missing: $required"
+            }
+          }
+
+          @(
+            "muKsMaTT $version Portable",
+            "=========================",
+            "",
+            "Extract this entire folder and run muKsMaTT-Portable.exe.",
+            "The included muksmatt-cli.exe supports scan, metadata, remux, --batch, --streams, --title and --no-chapters.",
+            "No installer is required. FFmpeg, FFprobe, MediaInfo, eac3to, and bdinfo-rs are included.",
+            "",
+            "Keep the folder together. Portable settings, logs, and bundled tools are stored under:",
+            "  muKsMaTTData\"
+          ) | Set-Content -LiteralPath (Join-Path $stage 'README-PORTABLE.txt') -Encoding UTF8
+
+          $checksumPath = Join-Path $stage 'CHECKSUMS.txt'
+          $lines = Get-ChildItem -LiteralPath $stage -File -Recurse |
+            Where-Object { $_.FullName -ne $checksumPath } |
+            Sort-Object FullName |
+            ForEach-Object {
+              $rel = $_.FullName.Substring($stage.Length + 1).Replace('\','/')
+              $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLowerInvariant()
+              "$hash  $rel"
+            }
+          $lines | Set-Content -LiteralPath $checksumPath -Encoding ASCII
+          Compress-Archive -LiteralPath $stage -DestinationPath $releaseZip -CompressionLevel Optimal
+
+          # Stage the portable archive under the filename consumed by the All-in-One builder.
+          Copy-Item -LiteralPath $releaseZip -Destination $internalZip -Force
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Windows installer and All-in-One
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '0.0.4'
+          $numericVersion = '0.0.4.0'
+          $issPath = '.\packaging\installer\muKsMaTT.iss'
+
+          $iss = Get-Content -LiteralPath $issPath -Raw
+          $needle = 'VersionInfoVersion={#MyAppVersion}.0'
+          if (-not $iss.Contains($needle)) {
+            throw 'Inno Setup version declaration changed; update unified release workflow.'
+          }
+          $iss = $iss.Replace($needle, "VersionInfoVersion=$numericVersion")
+          Set-Content -LiteralPath $issPath -Value $iss -Encoding UTF8 -NoNewline
+
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc)) {
+            $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($null -eq $cmd) { throw 'Inno Setup compiler (ISCC.exe) was not found.' }
+            $iscc = $cmd.Source
+          }
+
+          & $iscc "/DMyAppVersion=$version" $issPath
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed with exit code $LASTEXITCODE" }
+          $setup = ".\dist\muKsMaTT-$version-Setup.exe"
+          $releaseSetup = ".\dist\muKsMaTT-$version-Windows-Setup.exe"
+          if (-not (Test-Path -LiteralPath $setup)) { throw "Missing installer: $setup" }
+          Move-Item -LiteralPath $setup -Destination $releaseSetup -Force
+
+          $aioScript = '.\packaging\all-in-one\Build-AllInOne.ps1'
+          & $aioScript -AppVersion $version
+          if ($LASTEXITCODE -ne 0) { throw "All-in-One build failed with exit code $LASTEXITCODE" }
+          $aio = ".\dist\muKsMaTT-$version-All-in-One.exe"
+          $releaseAio = ".\dist\muKsMaTT-$version-Windows-All-in-One.exe"
+          if (-not (Test-Path -LiteralPath $aio)) { throw "Missing All-in-One executable: $aio" }
+          Move-Item -LiteralPath $aio -Destination $releaseAio -Force
+
+          Remove-Item ".\dist\muKsMaTT-$version-Portable.zip" -Force -ErrorAction SilentlyContinue
+
+      - name: Create Windows checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '0.0.4'
+          $assets = @(
+            ".\dist\muKsMaTT-$version-Windows-Setup.exe",
+            ".\dist\muKsMaTT-$version-Windows-All-in-One.exe",
+            ".\dist\muKsMaTT-$version-Windows-Portable.zip"
+          )
+          $lines = foreach ($asset in $assets) {
+            if (-not (Test-Path -LiteralPath $asset)) { throw "Missing release asset: $asset" }
+            $item = Get-Item -LiteralPath $asset
+            if ($item.Length -le 0) { throw "Empty release asset: $asset" }
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $asset).Hash.ToLowerInvariant()
+            "$hash  $($item.Name)"
+          }
+          $lines | Set-Content -LiteralPath .\dist\SHA256SUMS-Windows.txt -Encoding ASCII
+
+      - name: Upload Windows release payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-windows
+          if-no-files-found: error
+          path: |
+            dist/muKsMaTT-0.0.4-Windows-Setup.exe
+            dist/muKsMaTT-0.0.4-Windows-All-in-One.exe
+            dist/muKsMaTT-0.0.4-Windows-Portable.zip
+            dist/SHA256SUMS-Windows.txt
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.1'
+          cache: false
+      - name: Install FFmpeg
+        run: brew install ffmpeg pkg-config
+      - name: Build the macOS app and CLI
+        working-directory: src
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=1 go build -trimpath -o "$RUNNER_TEMP/muksmatt" .
+          CGO_ENABLED=1 go build -tags cli -trimpath -o "$RUNNER_TEMP/muksmatt-cli" .
+          CGO_ENABLED=0 GOARCH=amd64 go build -tags cli -trimpath -o "$RUNNER_TEMP/muksmatt-cli-amd64" .
+      - name: Build bdinfo-rs
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          fi
+          source "$HOME/.cargo/env"
+          git clone --depth 1 --branch v5.0.0 https://github.com/agentjp/bdinfo-rs.git "$RUNNER_TEMP/bdinfo-rs"
+          if [[ -f "$RUNNER_TEMP/bdinfo-rs/rust-toolchain.toml" ]]; then
+            mv "$RUNNER_TEMP/bdinfo-rs/rust-toolchain.toml" "$RUNNER_TEMP/bdinfo-rs/rust-toolchain.toml.off"
+          fi
+          cargo build --manifest-path "$RUNNER_TEMP/bdinfo-rs/Cargo.toml" --release -p bdinfo-rs
+          cp "$RUNNER_TEMP/bdinfo-rs/target/release/bdinfo-rs" "$RUNNER_TEMP/bdinfo-rs-bin"
+          cp "$RUNNER_TEMP/bdinfo-rs/LICENSE" "$RUNNER_TEMP/bdinfo-LICENSE"
+      - name: Bundle third-party tools
+        timeout-minutes: 120
+        run: bash packaging/macos/bundle-third-party.sh "$RUNNER_TEMP/muKsMaTT-macos"
+      - name: Pack the macOS folder
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/muKsMaTT-macos"
+          cp "$RUNNER_TEMP/muksmatt" "$RUNNER_TEMP/muksmatt-cli" "$RUNNER_TEMP/muksmatt-cli-amd64" "$stage/"
+          cp "$RUNNER_TEMP/bdinfo-rs-bin" "$stage/bdinfo-rs"
+          cp "$RUNNER_TEMP/bdinfo-LICENSE" "$stage/bdinfo-rs-LICENSE"
+          chmod 755 "$stage/muksmatt" "$stage/muksmatt-cli" "$stage/muksmatt-cli-amd64" "$stage/bdinfo-rs" "$stage/muksmatt-bluray-nav"
+          ditto -c -k --keepParent "$stage" "$RUNNER_TEMP/muKsMaTT-0.0.4-macOS.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-macos
+          if-no-files-found: error
+          path: ${{ runner.temp }}/muKsMaTT-0.0.4-macOS.zip
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build in-process FFmpeg
+        run: bash ios/build-ffmpeg-ios.sh "$RUNNER_TEMP/ffmpeg-ios"
+      - name: Build the unsigned iPhone app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/MuKsMaTT.xcodeproj \
+            -scheme MuKsMaTT \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            FFMPEG_PREFIX="$RUNNER_TEMP/ffmpeg-ios" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath "$RUNNER_TEMP/ios-build" \
+            build
+          app="$(find "$RUNNER_TEMP/ios-build/Build/Products/Release-iphoneos" -name 'MuKsMaTT.app' -type d | head -n1)"
+          test -d "$app"
+          stage="$RUNNER_TEMP/ipa"
+          mkdir -p "$stage/Payload"
+          cp -R "$app" "$stage/Payload/MuKsMaTT.app"
+          (cd "$stage" && zip -r -y "$RUNNER_TEMP/muKsMaTT-0.0.4-iOS-unsigned.ipa" Payload)
+          printf '%s\n' 'Unsigned iPhone build. Sign it with your own Apple ID before installing.' > "$RUNNER_TEMP/README-iOS.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-ios
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/muKsMaTT-0.0.4-iOS-unsigned.ipa
+            ${{ runner.temp }}/README-iOS.txt
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android platform and native toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake meson ninja-build binutils curl patchelf xz-utils autoconf automake libtool pkg-config ffmpeg dvdauthor genisoimage libavformat-dev libavcodec-dev libavutil-dev
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' "ndk;${ANDROID_NDK_VERSION}"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - name: Build bundled FFmpeg and bdinfo-rs
+        run: |
+          set -euo pipefail
+          ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" \
+            bash android/native/build-ffmpeg-android.sh
+          ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" \
+            bash android/native/build-bdinfo-android.sh
+      - name: Build a signed release APK with a one-off key
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/public-prerelease.jks"
+          keytool -genkeypair -keystore "$key" -storetype JKS \
+            -storepass public-prerelease -keypass public-prerelease \
+            -alias muksmatt -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=muKsMaTT 0.0.4 public prerelease" -noprompt
+          code="$(python3 scripts/release_version.py)"
+          gradle -p android \
+            -PMATTRIP_VERSION_NAME=0.0.4 \
+            -PMATTRIP_VERSION_CODE="$code" \
+            -PMATTRIP_SIGNING_STORE_FILE="$key" \
+            -PMATTRIP_SIGNING_STORE_PASSWORD=public-prerelease \
+            -PMATTRIP_SIGNING_KEY_ALIAS=muksmatt \
+            -PMATTRIP_SIGNING_KEY_PASSWORD=public-prerelease \
+            -PMATTRIP_REQUIRE_SIGNING=true \
+            :app:assembleRelease
+          apk="$(find android/app/build/outputs/apk/release -name '*.apk' -print -quit)"
+          test -s "$apk"
+          python3 android/native/verify-package.py "$apk"
+          unzip -l "$apk" | grep -F 'assets/bdinfo/arm64-v8a/bdinfo-rs'
+          "${ANDROID_HOME}/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$apk"
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk" | tee /tmp/apksigner.txt
+          ! grep -Fq "CN=Android Debug" /tmp/apksigner.txt
+          mkdir -p dist
+          cp "$apk" dist/muKsMaTT-0.0.4-Android.apk
+          rm -f "$key"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-android
+          if-no-files-found: error
+          path: dist/muKsMaTT-0.0.4-Android.apk
+
+  publish:
+    needs: [linux, windows, macos, ios, android]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download packages that built
+        uses: actions/download-artifact@v4
+        with:
+          pattern: public-*
+          path: assets
+          merge-multiple: true
+      - name: Publish v0.0.4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          find assets -type f -size +0c -printf '%s %p\n' | sort
+          test -n "$(find assets -type f -size +0c -print -quit)"
+          stage="$RUNNER_TEMP/upload"
+          mkdir -p "$stage"
+          find assets -type f -size +0c -exec cp -n {} "$stage/" \;
+          notes="$RUNNER_TEMP/notes.md"
+          cat > "$notes" << 'EOF'
+          muKsMaTT 0.0.4 public prerelease.
+
+          Linux and Windows remux and demux with bundled eac3to. macOS remux and demux with bundled FFmpeg. Android and iPhone use FFmpeg inside the app.
+
+          - Linux: .deb, portable tar, and standalone.
+          - Windows: setup, portable zip, and all-in-one.
+          - macOS: unsigned Apple Silicon folder. Right-click the app and choose Open the first time.
+          - Android: installable APK signed with a one-off key for this prerelease. A later build signed with a saved key will not upgrade over it. Uninstall first.
+          - iPhone: unsigned IPA. Sign it with your own Apple ID. There is no DVD drive.
+
+          A platform is missing from this release only if its build failed.
+          EOF
+          if gh release view v0.0.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v0.0.4 --repo "$GITHUB_REPOSITORY" --clobber "$stage"/*
+          else
+            gh release create v0.0.4 --repo "$GITHUB_REPOSITORY" --prerelease --title "muKsMaTT 0.0.4" --notes-file "$notes" "$stage"/*
+          fi

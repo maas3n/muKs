@@ -88,11 +88,12 @@ jobs:
             'tools/ffmpeg is a GPL FFmpeg 7.1.1 build with the dvdvideo demuxer and the bluray protocol.' \
             'tools/mediainfo is MediaInfo. libdvdcss 1.6.0 is beside FFmpeg.' \
             'bdinfo-rs is the bundled LGPL 5.0.0 binary. muksmatt-bluray-nav reads Blu-ray layouts.' \
-            'Demux writes ffmpeg.log.txt in the demux folder.' \
+            'Demux and remux use the bundled FFmpeg. Chapters follow the same checkbox as Linux.' \
+            'Demux writes Chapters.txt and ffmpeg.log.txt. Remux writes ffmpeg.log.txt beside the MKV.' \
             'A Blu-ray folder or ISO gets the BDInfo report beside the source.' \
             '' \
-            'eac3to has no macOS build, so remux does not run.' \
-            'iOS is not this app.' \
+            'eac3to has no macOS build.' \
+            'iOS is a separate unsigned IPA.' \
             > "$stage/README.txt"
           ditto -c -k --keepParent "$stage" "$RUNNER_TEMP/muKsMaTT-macos.zip"
 
