@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build in-process FFmpeg
         run: bash ios/build-ffmpeg-ios.sh "$RUNNER_TEMP/ffmpeg-ios"
