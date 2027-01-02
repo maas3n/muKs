@@ -84,18 +84,16 @@ muksmatt      Desktop GUI
 muksmatt-cli  Command-line interface
 muksmatt-bluray-nav  Native libbluray ISO / optical playlist reader (requires system libbluray)
 
-This portable archive checks ffmpeg, ffprobe, and mediainfo on PATH first.
-System ffmpeg/ffprobe are used only when FFmpeg exposes the dvdvideo demuxer.
-If system FFmpeg is missing or incompatible, muKsMaTT can prepare its pinned,
-SHA-256-verified FFmpeg fallback in the current user's cache.
-MediaInfo is optional for the portable archive.
+This portable archive includes private FFmpeg, FFprobe, MediaInfo, the native
+eac3to 4.02 test build, bdinfo-rs, libdvdcss, and muksmatt-bluray-nav.
+They live beside these programs and are not installed as system tools.
 
-For a one-file installer with all required multimedia tools included, use the
-muKsMaTT .deb package. Its private tools never replace system multimedia tools.
+muksmatt      Desktop GUI
+muksmatt-cli  Command-line interface
+muksmatt-bluray-nav  Native libbluray ISO / optical playlist reader
 
-CSS-protected DVD access is supported through the bundled libdvdcss runtime.
-muKsMaTT keeps libdvdcss private to its DVD tools and does not install it system-wide.
-Use this functionality only where you are legally permitted to access the disc.
+CSS-protected DVD access uses the private libdvdcss library.
+Use that only where you are legally permitted to access the disc.
 TXT
 
 # Download and verify the exact GPL FFmpeg build used inside the self-contained
@@ -141,7 +139,9 @@ mkdir -p "$PORTABLE/licenses/libdvdcss"
 cp "$LIBDVDCSS_PREFIX/share/muksmatt/libdvdcss/COPYING" "$PORTABLE/licenses/libdvdcss/"
 cp "$LIBDVDCSS_PREFIX/share/muksmatt/libdvdcss/BUILD-INFO.txt" "$PORTABLE/licenses/libdvdcss/"
 cp "$LIBDVDCSS_PREFIX/share/muksmatt/libdvdcss/libdvdcss-$LIBDVDCSS_VERSION-source.tar.xz" "$PORTABLE/licenses/libdvdcss/"
-tar -C "$WORK" -czf "$DIST/muKsMaTT-$APP_VERSION-Linux-amd64.tar.gz" "$(basename "$PORTABLE")"
+
+# MediaInfo, eac3to and bdinfo-rs are staged with the .deb below. The portable
+# tarball is packed only after those copies, so this archive is not uploaded early.
 
 # Build MediaInfo with all four source repositories pinned to exact commits.
 # Pre-populating the directories prevents CMake FetchContent from following
@@ -196,6 +196,25 @@ python3 "$ROOT/packaging/fetch_bdinfo.py" --platform linux --dest "$DEBROOT/usr/
 test -x "$DEBROOT/usr/lib/muksmatt/bdinfo/bdinfo-rs"
 test -f "$DEBROOT/usr/lib/muksmatt/bdinfo/LICENSE"
 cp -a "$LIBDVDCSS_PREFIX"/lib/libdvdcss.so* "$DEBROOT/usr/lib/muksmatt/ffmpeg-bin/"
+
+FF_DIR="$(dirname "$BUNDLED_FFMPEG")"
+mkdir -p "$PORTABLE/tools/ffmpeg" "$PORTABLE/tools/mediainfo"
+cp -a "$FF_DIR"/. "$PORTABLE/tools/ffmpeg/"
+cp -a "$LIBDVDCSS_PREFIX"/lib/libdvdcss.so* "$PORTABLE/tools/ffmpeg/"
+install -m 0755 "$BUNDLED_MEDIAINFO" "$PORTABLE/tools/mediainfo/mediainfo"
+cp -a "$WORK/eac3to-linux/eac3to_4.02_linux_test" "$PORTABLE/"
+chmod 0755 "$PORTABLE/eac3to_4.02_linux_test/eac3to"
+install -m 0755 "$DEBROOT/usr/lib/muksmatt/bdinfo/bdinfo-rs" "$PORTABLE/bdinfo-rs"
+mkdir -p "$PORTABLE/licenses"
+cp "$DEBROOT/usr/lib/muksmatt/bdinfo/LICENSE" "$PORTABLE/licenses/bdinfo-rs-LICENSE"
+cp "$DEBROOT/usr/lib/muksmatt/bdinfo/SOURCE.txt" "$PORTABLE/licenses/bdinfo-rs-SOURCE.txt"
+test -x "$PORTABLE/tools/ffmpeg/ffmpeg"
+test -x "$PORTABLE/tools/ffmpeg/ffprobe"
+test -x "$PORTABLE/tools/mediainfo/mediainfo"
+test -x "$PORTABLE/eac3to_4.02_linux_test/eac3to"
+test -x "$PORTABLE/bdinfo-rs"
+test -e "$PORTABLE/tools/ffmpeg/libdvdcss.so.2"
+tar -C "$WORK" -czf "$DIST/muKsMaTT-$APP_VERSION-Linux-amd64.tar.gz" "$(basename "$PORTABLE")"
 
 # These launchers modify PATH only for the muKsMaTT child process. They do not
 # write to /etc/environment, shell profiles, alternatives, or any system PATH

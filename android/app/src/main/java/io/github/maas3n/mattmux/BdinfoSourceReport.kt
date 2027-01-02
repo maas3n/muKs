@@ -8,6 +8,12 @@ import java.io.File
  * this only runs the bundled bdinfo-rs binary.
  */
 internal object BdinfoSourceReport {
+    fun assetPath(abi: String): String? = when {
+        abi.startsWith("arm64") -> "bdinfo/arm64-v8a/bdinfo-rs"
+        abi.startsWith("x86_64") -> "bdinfo/x86_64/bdinfo-rs"
+        else -> null
+    }
+
     /** Copies the ABI's packaged bdinfo-rs into app storage and marks it executable. */
     fun installedBinary(packaged: File, filesDir: File): File {
         val dest = File(filesDir, "bdinfo-rs")

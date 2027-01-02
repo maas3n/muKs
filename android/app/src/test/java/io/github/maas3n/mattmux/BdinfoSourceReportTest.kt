@@ -16,6 +16,13 @@ class BdinfoSourceReportTest {
     }
 
     @Test
+    fun assetPathsMatchThePackagedAbis() {
+        assertEquals("bdinfo/arm64-v8a/bdinfo-rs", BdinfoSourceReport.assetPath("arm64-v8a"))
+        assertEquals("bdinfo/x86_64/bdinfo-rs", BdinfoSourceReport.assetPath("x86_64"))
+        assertEquals(null, BdinfoSourceReport.assetPath("armeabi-v7a"))
+    }
+
+    @Test
     fun commandScansTheWholeSource() {
         val binary = File("/tools/bdinfo-rs")
         val disc = File("/movies/MOVIE")

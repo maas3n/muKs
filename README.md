@@ -15,7 +15,7 @@ Encrypted DVD and Blu-ray discs are not validated. Test only discs you are allow
 
 ## Download v0.0.3
 
-Prefer the smaller packages. The standalone is an offline bundle and is about 580 MB because it embeds GPL FFmpeg, FFprobe, MediaInfo, libdvdcss, libdvdread/libdvdnav, and private GUI libraries.
+Prefer the `.deb` if you use apt. The portable `.tar.gz`, the `.deb`, and the standalone all include FFmpeg, FFprobe, MediaInfo, the native eac3to test build, bdinfo-rs, and libdvdcss. The standalone is one file and is about 580 MB because it also embeds private GUI libraries.
 
 | Package | What to get |
 | --- | --- |

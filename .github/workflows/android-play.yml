@@ -100,6 +100,11 @@ jobs:
           ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" \
             bash android/native/build-ffmpeg-android.sh
 
+      - name: Bundle bdinfo-rs into the Android package
+        run: |
+          ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" \
+            bash android/native/build-bdinfo-android.sh
+
       - name: Test, lint and build signed bundle
         env:
           ORG_GRADLE_PROJECT_MATTRIP_SIGNING_STORE_FILE: ${{ runner.temp }}/muksmatt-upload.jks
@@ -122,6 +127,8 @@ jobs:
           build_info="$(unzip -p "$AAB" base/assets/ffmpeg/ffmpeg-build-info.txt)"
           grep -q 'CSS support: not included' <<<"$build_info"
           ! grep -q 'CSS support: libdvdcss' <<<"$build_info"
+          unzip -l "$AAB" | grep -F 'assets/bdinfo/arm64-v8a/bdinfo-rs'
+          unzip -l "$AAB" | grep -F 'assets/bdinfo/x86_64/bdinfo-rs'
           jarsigner -verify -certs "$AAB" 2>&1 | tee /tmp/jarsigner.txt
           grep -Fq 'jar verified.' /tmp/jarsigner.txt
           bash scripts/verify-android-signing-cert.sh "$AAB" '${{ vars.ANDROID_UPLOAD_CERT_SHA256 }}'

@@ -609,6 +609,11 @@ jobs:
           ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" \
             bash android/native/build-ffmpeg-android.sh
 
+      - name: Bundle bdinfo-rs into the Android package
+        run: |
+          ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" \
+            bash android/native/build-bdinfo-android.sh
+
       - name: Test UDF reads and production JNI remux parity
         run: |
           python3 -m pip install pycdlib==1.14.0
@@ -657,6 +662,9 @@ jobs:
           build_info="$(unzip -p "$APK" assets/ffmpeg/ffmpeg-build-info.txt)"
           grep -q 'FFmpeg version: 9.0.1' <<<"$build_info"
           grep -q 'CSS support: libdvdcss 1.6.0' <<<"$build_info"
+          unzip -l "$APK" | grep -F 'assets/bdinfo/arm64-v8a/bdinfo-rs'
+          unzip -l "$APK" | grep -F 'assets/bdinfo/x86_64/bdinfo-rs'
+          unzip -l "$APK" | grep -F 'assets/bdinfo/LICENSE'
           "${ANDROID_HOME}/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK"
           "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/muksmatt-apksigner.txt
           ! grep -Fq "CN=Android Debug" /tmp/muksmatt-apksigner.txt
