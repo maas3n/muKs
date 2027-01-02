@@ -1,0 +1,187 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		A10000000000000000000010 /* MuKsMaTTApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuKsMaTTApp.swift; sourceTree = "<group>"; };
+		A10000000000000000000011 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		A10000000000000000000012 /* DemuxEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemuxEngine.swift; sourceTree = "<group>"; };
+		A10000000000000000000013 /* ios_demux.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ios_demux.c; sourceTree = "<group>"; };
+		A10000000000000000000014 /* MuKsMaTT-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "MuKsMaTT-Bridging-Header.h"; sourceTree = "<group>"; };
+		A10000000000000000000015 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A10000000000000000000016 /* ios_demux.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ios_demux.h; sourceTree = "<group>"; };
+		A10000000000000000000020 /* MuKsMaTT.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MuKsMaTT.app; sourceTree = BUILT_PRODUCTS_DIR; };
+
+		B10000000000000000000010 /* MuKsMaTTApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010; };
+		B10000000000000000000011 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011; };
+		B10000000000000000000012 /* DemuxEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012; };
+		B10000000000000000000013 /* ios_demux.c in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013; };
+
+		C10000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000010,
+				B10000000000000000000011,
+				B10000000000000000000012,
+				B10000000000000000000013,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C10000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C10000000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		D10000000000000000000030 /* MuKsMaTT */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000010,
+				A10000000000000000000011,
+				A10000000000000000000012,
+				A10000000000000000000014,
+				A10000000000000000000015,
+			);
+			path = MuKsMaTT;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000031 /* native */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000013,
+				A10000000000000000000016,
+			);
+			path = native;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000032 = {
+			isa = PBXGroup;
+			children = (
+				D10000000000000000000030,
+				D10000000000000000000031,
+				A10000000000000000000020,
+			);
+			sourceTree = "<group>";
+		};
+
+		E10000000000000000000002 /* MuKsMaTT */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10000000000000000000007;
+			buildPhases = (
+				C10000000000000000000003,
+				C10000000000000000000004,
+				C10000000000000000000005,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = MuKsMaTT;
+			productName = MuKsMaTT;
+			productReference = A10000000000000000000020;
+			productType = "com.apple.product-type.application";
+		};
+		E10000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = { LastUpgradeCheck = 1600; };
+			buildConfigurationList = E10000000000000000000006;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = D10000000000000000000032;
+			productRefGroup = D10000000000000000000032;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (E10000000000000000000002);
+		};
+
+		F10000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+			};
+			name = Debug;
+		};
+		F10000000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		F1000000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				ENABLE_PREVIEWS = NO;
+				FFMPEG_PREFIX = "$(FFMPEG_PREFIX)";
+				HEADER_SEARCH_PATHS = "$(inherited) $(SRCROOT)/native $(FFMPEG_PREFIX)/include";
+				INFOPLIST_FILE = MuKsMaTT/Info.plist;
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(FFMPEG_PREFIX)/lib";
+				OTHER_LDFLAGS = "-lavformat -lavcodec -lavutil";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.maas3n.muksmatt;
+				PRODUCT_NAME = MuKsMaTT;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = MuKsMaTT/MuKsMaTT-Bridging-Header.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+			};
+			name = Debug;
+		};
+		F1000000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				ENABLE_PREVIEWS = NO;
+				FFMPEG_PREFIX = "$(FFMPEG_PREFIX)";
+				HEADER_SEARCH_PATHS = "$(inherited) $(SRCROOT)/native $(FFMPEG_PREFIX)/include";
+				INFOPLIST_FILE = MuKsMaTT/Info.plist;
+				LIBRARY_SEARCH_PATHS = "$(inherited) $(FFMPEG_PREFIX)/lib";
+				OTHER_LDFLAGS = "-lavformat -lavcodec -lavutil";
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.maas3n.muksmatt;
+				PRODUCT_NAME = MuKsMaTT;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = MuKsMaTT/MuKsMaTT-Bridging-Header.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+			};
+			name = Release;
+		};
+		E10000000000000000000006 /* Build configuration list for PBXProject */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (F10000000000000000000008, F10000000000000000000009);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E10000000000000000000007 /* Build configuration list for PBXNativeTarget */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (F1000000000000000000000A, F1000000000000000000000B);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = E10000000000000000000001;
+}

@@ -26,6 +26,21 @@ func TestFFmpegDemuxCopiesTheSelectedStream(t *testing.T) {
 	}
 }
 
+func TestFFmpegRemuxKeepsSelectedStreamsAndChapters(t *testing.T) {
+	args := strings.Join(ffmpegRemuxArgs("/movies/title.mkv", 0, []int{0, 2}, true, "/out/partial.mkv"), " ")
+	for _, want := range []string{"-i /movies/title.mkv", "-map 0:0", "-map 0:2", "-map_chapters 0", "-c copy", "-f matroska /out/partial.mkv"} {
+		if !strings.Contains(args, want) {
+			t.Fatalf("missing %q in %s", want, args)
+		}
+	}
+	without := strings.Join(ffmpegRemuxArgs("/disc/VIDEO_TS", 3, nil, false, "/out/partial.mkv"), " ")
+	for _, want := range []string{"-f dvdvideo -title 3 -i /disc/VIDEO_TS", "-map 0", "-map_chapters -1"} {
+		if !strings.Contains(without, want) {
+			t.Fatalf("missing %q in %s", want, without)
+		}
+	}
+}
+
 func TestFFmpegDemuxUsesDVDTitleInput(t *testing.T) {
 	args := strings.Join(ffmpegCopyArgs("/disc/VIDEO_TS", 1, 0, "mpeg2video", demuxFormat{"mpeg2", "mpeg2video", ""}, "/out/video.mpeg2"), " ")
 	if !strings.Contains(args, "-f dvdvideo -title 1 -i /disc/VIDEO_TS") {

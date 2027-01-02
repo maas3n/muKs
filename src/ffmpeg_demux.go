@@ -63,3 +63,45 @@ func ffmpegDemuxItems(ctx context.Context, ffmpeg, source string, title int, des
 	}
 	return os.WriteFile(ffmpegDemuxLogPath(destDir), []byte(log.String()), 0644)
 }
+
+func ffmpegRemuxArgs(source string, title int, indexes []int, chapters bool, partial string) []string {
+	args := []string{"-hide_banner", "-nostdin", "-y"}
+	if title > 0 && !isMKVSource(source) {
+		args = appendDesktopDVDInput(args, title, source)
+	} else {
+		args = appendDesktopMediaInput(args, source)
+	}
+	if len(indexes) == 0 {
+		args = append(args, "-map", "0")
+	} else {
+		for _, index := range indexes {
+			args = append(args, "-map", fmt.Sprintf("0:%d", index))
+		}
+	}
+	chapterMap := "-1"
+	if chapters {
+		chapterMap = "0"
+	}
+	return append(args, "-map_metadata", "0", "-map_chapters", chapterMap, "-c", "copy", "-f", "matroska", partial)
+}
+
+func ffmpegRunLogged(ctx context.Context, ffmpeg, logDir string, args []string) error {
+	if strings.TrimSpace(ffmpeg) == "" {
+		_ = os.WriteFile(ffmpegDemuxLogPath(logDir), []byte("ffmpeg was not found.\n"), 0644)
+		return fmt.Errorf("ffmpeg was not found")
+	}
+	var log strings.Builder
+	fmt.Fprintf(&log, "ffmpeg %s\n", strings.Join(args, " "))
+	out, err := runMergerCommand(ctx, ffmpeg, args...)
+	log.Write(out)
+	if err != nil {
+		fmt.Fprintf(&log, "ffmpeg failed: %s\n", err.Error())
+		_ = os.WriteFile(ffmpegDemuxLogPath(logDir), []byte(log.String()), 0644)
+		return fmt.Errorf("ffmpeg remux failed: %s", strings.TrimSpace(tail(string(out), 2000)))
+	}
+	return os.WriteFile(ffmpegDemuxLogPath(logDir), []byte(log.String()), 0644)
+}
+
+func ffmpegRemuxFile(ctx context.Context, ffmpeg, source string, title int, indexes []int, chapters bool, partial string) error {
+	return ffmpegRunLogged(ctx, ffmpeg, filepath.Dir(partial), ffmpegRemuxArgs(source, title, indexes, chapters, partial))
+}

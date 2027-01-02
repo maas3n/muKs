@@ -1,0 +1,65 @@
+name: iOS
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build in-process FFmpeg
+        run: bash ios/build-ffmpeg-ios.sh "$RUNNER_TEMP/ffmpeg-ios"
+
+      - name: Build the unsigned iPhone app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/MuKsMaTT.xcodeproj \
+            -scheme MuKsMaTT \
+            -sdk iphoneos \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            FFMPEG_PREFIX="$RUNNER_TEMP/ffmpeg-ios" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            -derivedDataPath "$RUNNER_TEMP/ios-build" \
+            build
+          app="$(find "$RUNNER_TEMP/ios-build/Build/Products/Release-iphoneos" -name 'MuKsMaTT.app' -type d | head -n1)"
+          test -d "$app"
+          stage="$RUNNER_TEMP/ipa"
+          mkdir -p "$stage/Payload"
+          cp -R "$app" "$stage/Payload/MuKsMaTT.app"
+          (cd "$stage" && zip -r -y "$RUNNER_TEMP/muKsMaTT-ios-unsigned.ipa" Payload)
+          printf '%s\n' \
+            'muKsMaTT for iPhone' \
+            '' \
+            'This IPA is not signed. Install it by signing it with your own Apple ID.' \
+            'A free Apple ID signature lasts about 7 days.' \
+            '' \
+            'Demux and remux use FFmpeg linked into the app. eac3to does not run on iOS.' \
+            'There is no DVD drive, so the dvdvideo demuxer is not included.' \
+            'The screen is a phone layout. Output is in the Files app under On My iPhone, muKsMaTT.' \
+            'ffmpeg.log.txt is written next to the demux folder or the remux MKV.' \
+            > "$RUNNER_TEMP/README-iOS.txt"
+
+      - name: Upload the iPhone package
+        uses: actions/upload-artifact@v4
+        with:
+          name: muKsMaTT-ios-unsigned
+          path: |
+            ${{ runner.temp }}/muKsMaTT-ios-unsigned.ipa
+            ${{ runner.temp }}/README-iOS.txt
+          if-no-files-found: error

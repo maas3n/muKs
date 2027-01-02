@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -333,16 +334,42 @@ func remuxBlurayPlaylist(ctx context.Context, tools toolPaths, source bluraySour
 		return err
 	}
 	defer os.Remove(partial)
-	bin, err := eac3toExecutable(tools)
-	if err != nil {
-		return err
-	}
-	input := playlist.File
-	if input == "" {
-		input = source.Input
-	}
-	if _, err := runEac3to(ctx, bin, "", eac3toRemuxArgs(input, 0, partial)...); err != nil {
-		return fmt.Errorf("eac3to Blu-ray remux failed: %w", err)
+	if runtime.GOOS == "darwin" {
+		chaptersFile := ""
+		if chapters && len(playlist.Chapters) > 0 {
+			file, err := os.CreateTemp(filepath.Dir(partial), ".muksmatt-bluray-chapters-*.ffmeta")
+			if err != nil {
+				return err
+			}
+			defer os.Remove(file.Name())
+			if _, err = file.Write(blurayFFmetadata(playlist)); err != nil {
+				file.Close()
+				return err
+			}
+			if err = file.Close(); err != nil {
+				return err
+			}
+			chaptersFile = file.Name()
+		}
+		args, err := blurayRemuxArgs(source, playlist, streams, chaptersFile, partial)
+		if err != nil {
+			return err
+		}
+		if err = ffmpegRunLogged(ctx, tools.ffmpeg, filepath.Dir(output), args); err != nil {
+			return err
+		}
+	} else {
+		bin, err := eac3toExecutable(tools)
+		if err != nil {
+			return err
+		}
+		input := playlist.File
+		if input == "" {
+			input = source.Input
+		}
+		if _, err := runEac3to(ctx, bin, "", eac3toRemuxArgs(input, 0, partial)...); err != nil {
+			return fmt.Errorf("eac3to Blu-ray remux failed: %w", err)
+		}
 	}
 	if err := verifyBlurayRemux(ctx, tools.ffprobe, partial, streams); err != nil {
 		return err

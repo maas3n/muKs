@@ -38,6 +38,10 @@ The Apple workflow builds the tools that exist for macOS and copies them into th
 
 The bundled tools are Apple Silicon. The Intel CLI in the same zip does not include a second copy.
 
+## iOS
+
+The iPhone app links a static FFmpeg 7.1.1 built by the iOS workflow (`ios/build-ffmpeg-ios.sh`). The source tarball SHA-256 is `733984395e0dbbe5c046abda2dc49a5544e7e0e1e2366bba849222ae9e3a03b1`. Programs, network, and the `dvdvideo` demuxer are disabled. eac3to and bdinfo-rs are not part of the IPA because iOS cannot launch them as separate programs. The IPA is unsigned.
+
 bdinfo-rs refuses to measure an AACS-encrypted disc. A decrypted BDMV folder or decrypted ISO is required. The report is written next to that source, not next to the remux or demux output.
 
 ## Inherited MattMux Windows 1.2.0 provenance

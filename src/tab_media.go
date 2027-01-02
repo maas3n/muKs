@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -81,16 +82,21 @@ func remuxMKV(ctx context.Context, tools toolPaths, source, output string, index
 	if _, err := os.Stat(final); !os.IsNotExist(err) {
 		return "", fmt.Errorf("output already exists or is inaccessible: %s", final)
 	}
-	bin, err := eac3toExecutable(tools)
-	if err != nil {
-		return "", err
-	}
 	partial, err := reservePartialOutput(final)
 	if err != nil {
 		return "", err
 	}
 	defer os.Remove(partial)
-	if _, err = runEac3to(ctx, bin, "", eac3toRemuxArgs(source, 0, partial)...); err != nil {
+	if runtime.GOOS == "darwin" {
+		err = ffmpegRemuxFile(ctx, tools.ffmpeg, source, 0, indexes, chapters, partial)
+	} else {
+		var bin string
+		bin, err = eac3toExecutable(tools)
+		if err == nil {
+			_, err = runEac3to(ctx, bin, "", eac3toRemuxArgs(source, 0, partial)...)
+		}
+	}
+	if err != nil {
 		return "", err
 	}
 	if err = validateAndSyncOutput(partial); err != nil {

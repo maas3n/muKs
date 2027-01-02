@@ -622,54 +622,60 @@ func remuxTitle(ctx context.Context, src string, title titleInfo, outDir string,
 	if progress == nil {
 		progress = noopProgress
 	}
-	progress(0, fmt.Sprintf("Remuxing title %d with eac3to…", title.Number))
-	bin, binErr := eac3toExecutable(tools)
-	if binErr != nil {
-		return "", binErr
-	}
-	args := eac3toRemuxArgs(src, title.Number, partial)
-	logPath := eac3toLogPath(partial)
-	cmd := exec.CommandContext(ctx, bin, args...)
-	configureEac3toCommand(cmd, bin)
-	configureDVDLibrarySearch(cmd, bin)
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		ensureEac3toLog(logPath, err.Error())
-		return "", err
-	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		ensureEac3toLog(logPath, err.Error())
-		return "", err
-	}
-	if err := cmd.Start(); err != nil {
-		ensureEac3toLog(logPath, err.Error())
-		return "", err
-	}
-	var errBuf bytes.Buffer
-	done := make(chan struct{})
-	go func() { _, _ = io.Copy(&errBuf, stderr); close(done) }()
-	var outBuf bytes.Buffer
-	scanner := bufio.NewScanner(stdout)
-	for scanner.Scan() {
-		line := scanner.Text()
-		outBuf.WriteString(line)
-		outBuf.WriteByte('\n')
+	progress(0, fmt.Sprintf("Remuxing title %d…", title.Number))
+	if runtime.GOOS == "darwin" {
+		if err := ffmpegRemuxFile(ctx, tools.ffmpeg, src, title.Number, streamIndexes, preserve, partial); err != nil {
+			return "", err
+		}
+	} else {
+		bin, binErr := eac3toExecutable(tools)
+		if binErr != nil {
+			return "", binErr
+		}
+		args := eac3toRemuxArgs(src, title.Number, partial)
+		logPath := eac3toLogPath(partial)
+		cmd := exec.CommandContext(ctx, bin, args...)
+		configureEac3toCommand(cmd, bin)
+		configureDVDLibrarySearch(cmd, bin)
+		stdout, err := cmd.StdoutPipe()
+		if err != nil {
+			ensureEac3toLog(logPath, err.Error())
+			return "", err
+		}
+		stderr, err := cmd.StderrPipe()
+		if err != nil {
+			ensureEac3toLog(logPath, err.Error())
+			return "", err
+		}
+		if err := cmd.Start(); err != nil {
+			ensureEac3toLog(logPath, err.Error())
+			return "", err
+		}
+		var errBuf bytes.Buffer
+		done := make(chan struct{})
+		go func() { _, _ = io.Copy(&errBuf, stderr); close(done) }()
+		var outBuf bytes.Buffer
+		scanner := bufio.NewScanner(stdout)
+		for scanner.Scan() {
+			line := scanner.Text()
+			outBuf.WriteString(line)
+			outBuf.WriteByte('\n')
+			if ctx.Err() != nil {
+				break
+			}
+			if strings.Contains(line, "%") {
+				progress(0, fmt.Sprintf("Remuxing title %d with eac3to… %s", title.Number, strings.TrimSpace(line)))
+			}
+		}
+		waitErr := cmd.Wait()
+		<-done
+		ensureEac3toLog(logPath, outBuf.String()+errBuf.String())
 		if ctx.Err() != nil {
-			break
+			return "", ctx.Err()
 		}
-		if strings.Contains(line, "%") {
-			progress(0, fmt.Sprintf("Remuxing title %d with eac3to… %s", title.Number, strings.TrimSpace(line)))
+		if waitErr != nil {
+			return "", fmt.Errorf("eac3to remux failed: %s", tail(errBuf.String(), 5000))
 		}
-	}
-	waitErr := cmd.Wait()
-	<-done
-	ensureEac3toLog(logPath, outBuf.String()+errBuf.String())
-	if ctx.Err() != nil {
-		return "", ctx.Err()
-	}
-	if waitErr != nil {
-		return "", fmt.Errorf("eac3to remux failed: %s", tail(errBuf.String(), 5000))
 	}
 	if err := validateAndSyncOutput(partial); err != nil {
 		return "", err
